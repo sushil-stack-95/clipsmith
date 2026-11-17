@@ -2,7 +2,7 @@ export const blankUsage = () => ({ input: 0, output: 0, total: 0, calls: 0 });
 
 export function tokenLimits() {
   return {
-    project: Math.max(0, Number(process.env.MAX_PROJECT_TOKENS || 80000)),
+    project: Math.max(0, Number(process.env.MAX_PROJECT_TOKENS || 150000)),
     clip: Math.max(0, Number(process.env.MAX_CLIP_TOKENS || 8000)),
   };
 }

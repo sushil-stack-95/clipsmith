@@ -1,4 +1,5 @@
 const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => Array.from(e.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const api = async (path, opt = {}) => {
@@ -192,6 +193,7 @@ async function init() {
   wireYouTubeModals();
   wireYouTubeCookies();
   fetchYouTubeCookiesInfo();
+  wireAutopilot();
 
   if (!c.youtube) $('[data-src=youtube]').hidden = true;
   const lim = c.tokenLimits || {};
@@ -351,7 +353,27 @@ function renderMain() {
     return;
   }
   const tokens = p.usage?.total ? ` · ${(p.usage.total).toLocaleString()} analysis tokens${state.config.tokenLimits?.project ? ` / ${Number(state.config.tokenLimits.project).toLocaleString()}` : ''}` : '';
-  const head = `<div class="head"><div><h2>${esc(p.title || 'Untitled')}</h2><p class="sub">${p.duration ? `${fmt(p.duration)} long` : ''}${p.language ? ` · ${esc(p.language)}` : ''}${p.method ? ` · picked by ${p.method === 'llm' ? 'AI' : p.method}` : ''}${tokens}</p></div><div style="display:flex;gap:8px;align-items:center">${p.hasTranscript && state.config.llm && p.clips?.length ? `<button class="ghost" id="fix-all-captions" title="Automatically fix speech-to-text typos across all clips">✨ AI Fix All Captions</button>` : ''}<button class="ghost danger" id="del">Delete project</button></div></div>`;
+  const head = `<div class="head">
+    <div style="flex:1;min-width:0">
+      <div class="project-title-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 id="p-title-text" style="margin:0;cursor:pointer" title="Click to rename project">${esc(p.title || 'Untitled')}</h2>
+        <button type="button" class="ghost p-rename-btn" id="p-rename-btn" style="padding:2px 8px;font-size:12px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;color:var(--soft)" title="Rename project">
+          ✏️ <span style="font-size:11.5px;font-weight:600">Rename</span>
+        </button>
+        <div id="p-rename-box" style="display:none;align-items:center;gap:6px">
+          <input type="text" id="p-rename-input" value="${esc(p.title || '')}" placeholder="Enter project name..." maxlength="120" style="font-size:17px;font-weight:700;padding:4px 10px;width:min(340px,60vw);border-radius:6px;border:1.5px solid var(--signal)">
+          <button type="button" class="primary" id="p-rename-save" style="padding:5px 12px;font-size:12px;font-weight:600">Save</button>
+          <button type="button" class="ghost" id="p-rename-cancel" style="padding:5px 8px;font-size:12px">Cancel</button>
+        </div>
+      </div>
+      <p class="sub">${p.duration ? `${fmt(p.duration)} long` : ''}${p.language ? ` · ${esc(p.language)}` : ''}${p.method ? ` · picked by ${p.method === 'llm' ? 'AI' : p.method}` : ''}${tokens}</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      ${p.hasTranscript && state.config.llm && p.clips?.length ? `<button class="ghost" id="fix-all-captions" title="Automatically fix speech-to-text typos across all clips">✨ AI Fix All Captions</button>` : ''}
+      ${p.clips?.some((c) => c.outputFile) ? `<button class="ghost" id="batch-schedule-btn" title="Auto-schedule all rendered clips across the next 2-3 days into the 3 daily peak slots">📅 Schedule Next 2-3 Days</button>` : ''}
+      <button class="ghost danger" id="del">Delete project</button>
+    </div>
+  </div>`;
   let body = '';
   if (p.status === 'error') {
     const isYtAuthError = /bot verification|cookies|LOGIN_REQUIRED|Sign in to confirm|Age Restriction|verification required/i.test(p.error || '');
@@ -439,6 +461,83 @@ function renderMain() {
       }
     };
   }
+
+  const batchSchedBtn = $('#batch-schedule-btn');
+  if (batchSchedBtn) {
+    batchSchedBtn.onclick = () => openBatchScheduleModal();
+  }
+
+  // Project rename handlers
+  const titleText = $('#p-title-text');
+  const renameBtn = $('#p-rename-btn');
+  const renameBox = $('#p-rename-box');
+  const renameInput = $('#p-rename-input');
+  const renameSave = $('#p-rename-save');
+  const renameCancel = $('#p-rename-cancel');
+
+  function startRename() {
+    if (!renameBox || !titleText || !renameBtn || !renameInput) return;
+    titleText.style.display = 'none';
+    renameBtn.style.display = 'none';
+    renameBox.style.display = 'inline-flex';
+    renameInput.value = p.title || '';
+    renameInput.focus();
+    renameInput.select();
+  }
+
+  function stopRename() {
+    if (!renameBox || !titleText || !renameBtn) return;
+    renameBox.style.display = 'none';
+    titleText.style.display = '';
+    renameBtn.style.display = '';
+  }
+
+  async function saveRename() {
+    if (!renameInput || !renameSave) return;
+    const newTitle = renameInput.value.trim() || 'Untitled';
+    if (newTitle === (p.title || 'Untitled')) {
+      stopRename();
+      return;
+    }
+    renameSave.disabled = true;
+    renameSave.textContent = 'Saving…';
+    try {
+      const res = await api(`/api/projects/${p.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: newTitle }),
+      });
+      p.title = res.title || newTitle;
+      titleText.textContent = p.title;
+      const found = state.projects?.find((proj) => proj.id === p.id);
+      if (found) found.title = p.title;
+      renderList();
+      toast(`Project renamed to "${p.title}"`);
+    } catch (err) {
+      toast(`Failed to rename: ${err.message}`, true);
+    } finally {
+      stopRename();
+      renameSave.disabled = false;
+      renameSave.textContent = 'Save';
+    }
+  }
+
+  if (titleText) titleText.onclick = startRename;
+  if (renameBtn) renameBtn.onclick = startRename;
+  if (renameCancel) renameCancel.onclick = stopRename;
+  if (renameSave) renameSave.onclick = saveRename;
+  if (renameInput) {
+    renameInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveRename();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        stopRename();
+      }
+    };
+  }
+
   $('#del').onclick = async () => {
     if (!confirm('Delete this project and all its clips?')) return;
     await api(`/api/projects/${p.id}`, { method: 'DELETE' });
@@ -1663,6 +1762,321 @@ function renderYouTubeSettings(status) {
   $('#yt-redirect-uri').value = redirectUri;
 }
 
+// Timezone preview update helper for India IST and US EST/PST
+function updateTimezonePreview(date) {
+  if (!date || isNaN(date.getTime())) return;
+  const istEl = $('#ytu-ist-val');
+  const estEl = $('#ytu-est-val');
+  const noteEl = $('#ytu-tz-note');
+  const targetChip = $('#ytu-preview-target');
+
+  const istStr = date.toLocaleString('en-US', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true
+  });
+  const estStr = date.toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true
+  });
+
+  if (istEl) istEl.textContent = istStr;
+  if (estEl) estEl.textContent = estStr;
+
+  const estHour = parseInt(date.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }), 10);
+  const istHour = parseInt(date.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }), 10);
+
+  if (estHour >= 19 && estHour <= 22) {
+    if (targetChip) {
+      targetChip.textContent = '🔥 US Prime Peak (Highest RPM)';
+      targetChip.style.background = '#fef3c7';
+      targetChip.style.color = '#92400e';
+    }
+    if (noteEl) noteEl.textContent = '🌟 Peak evening sofa-scrolling in the US (8:30 PM EST). Maximum audience retention & RPM revenue.';
+  } else if (estHour >= 11 && estHour <= 14) {
+    if (targetChip) {
+      targetChip.textContent = '🥪 US Lunch / IN Night Dual Peak';
+      targetChip.style.background = '#e0e7ff';
+      targetChip.style.color = '#3730a3';
+    }
+    if (noteEl) noteEl.textContent = '⚡ Dual-market sweet spot: Active US lunchtime audience (12 PM EST) + Indian late-night scrolling (10:30 PM IST).';
+  } else if (estHour >= 16 && estHour <= 18) {
+    if (targetChip) {
+      targetChip.textContent = '🌆 US Commute & Evening Rush';
+      targetChip.style.background = '#f1f5f9';
+      targetChip.style.color = '#475569';
+    }
+    if (noteEl) noteEl.textContent = '🌆 US after-work relaxation and transit peak across Eastern and Central timezones.';
+  } else if (istHour >= 19 && istHour <= 22) {
+    if (targetChip) {
+      targetChip.textContent = '🌟 India Prime-Time Peak';
+      targetChip.style.background = '#dcfce7';
+      targetChip.style.color = '#15803d';
+    }
+    if (noteEl) noteEl.textContent = '🚀 Maximum domestic viewership in India (8:30 PM IST) + Morning start in the US (10:00 AM EST).';
+  } else if (istHour >= 8 && istHour <= 10) {
+    if (targetChip) {
+      targetChip.textContent = '☕ India Morning Motivation';
+      targetChip.style.background = '#fef3c7';
+      targetChip.style.color = '#92400e';
+    }
+    if (noteEl) noteEl.textContent = '☕ Morning commute & mindset shift window across Indian metro cities.';
+  } else {
+    if (targetChip) {
+      targetChip.textContent = '🕒 Scheduled Slot';
+      targetChip.style.background = '#f1f5f9';
+      targetChip.style.color = '#475569';
+    }
+    if (noteEl) noteEl.textContent = '💡 Predefined schedule: YouTube holds the Short private on their servers and publishes it at this exact second.';
+  }
+}
+
+let currentSchedDayOffset = 1; // 1: Tomorrow, 2: Day 2, 3: Day 3, 0: Today, 'custom': Custom Date
+let currentSchedCustomDate = null;
+let currentSelectedSlotType = 'us_prime';
+
+function getTargetSlotForDay(targetTz, dayOffsetOrDate, targetHour, targetMinute = 0) {
+  let baseDate;
+  if (typeof dayOffsetOrDate === 'number') {
+    baseDate = new Date(Date.now() + dayOffsetOrDate * 86400000);
+  } else if (dayOffsetOrDate instanceof Date) {
+    baseDate = dayOffsetOrDate;
+  } else if (typeof dayOffsetOrDate === 'string') {
+    const parts = dayOffsetOrDate.split('-');
+    if (parts.length === 3) {
+      baseDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
+    } else {
+      baseDate = new Date(dayOffsetOrDate);
+    }
+  } else {
+    baseDate = new Date(Date.now() + 86400000);
+  }
+
+  const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: targetTz }).format(baseDate);
+  const iso = `${dateStr}T${String(targetHour).padStart(2, '0')}:${String(targetMinute).padStart(2, '0')}:00.000Z`;
+  const utcEpoch = new Date(iso).getTime();
+  const testDate = new Date(utcEpoch);
+  const tzHourStr = new Intl.DateTimeFormat('en-US', { timeZone: targetTz, hour: 'numeric', hour12: false }).format(testDate);
+  const tzMinStr = new Intl.DateTimeFormat('en-US', { timeZone: targetTz, minute: 'numeric' }).format(testDate);
+  const tzHour = parseInt(tzHourStr, 10) % 24;
+  const tzMin = parseInt(tzMinStr, 10);
+  const diffMinutes = (targetHour * 60 + targetMinute) - (tzHour * 60 + tzMin);
+  return new Date(utcEpoch + diffMinutes * 60 * 1000);
+}
+
+function updateDaySlotsUI(dayOffsetOrDate, autoSelect = false) {
+  const lunchDate = getTargetSlotForDay('America/New_York', dayOffsetOrDate, 12, 0);
+  const eveningDate = getTargetSlotForDay('America/New_York', dayOffsetOrDate, 17, 30);
+  const primeDate = getTargetSlotForDay('America/New_York', dayOffsetOrDate, 20, 30);
+
+  const fmtEst = (d) => d.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true }) + ' EST';
+  const fmtIst = (d) => {
+    const t = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
+    const isNextDay = d.toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata' }) !== d.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+    return `🇮🇳 ${t} IST${isNextDay ? ' (+1d AM)' : ''}`;
+  };
+
+  const lunchUsEl = $('#slot-lbl-lunch-us');
+  const lunchIstEl = $('#slot-lbl-lunch-ist');
+  const eveningUsEl = $('#slot-lbl-evening-us');
+  const eveningIstEl = $('#slot-lbl-evening-ist');
+  const primeUsEl = $('#slot-lbl-prime-us');
+  const primeIstEl = $('#slot-lbl-prime-ist');
+
+  if (lunchUsEl) lunchUsEl.textContent = fmtEst(lunchDate);
+  if (lunchIstEl) lunchIstEl.textContent = fmtIst(lunchDate);
+  if (eveningUsEl) eveningUsEl.textContent = fmtEst(eveningDate);
+  if (eveningIstEl) eveningIstEl.textContent = fmtIst(eveningDate);
+  if (primeUsEl) primeUsEl.textContent = fmtEst(primeDate);
+  if (primeIstEl) primeIstEl.textContent = fmtIst(primeDate);
+
+  const dayLabelEl = $('#ytu-day-label');
+  if (dayLabelEl) {
+    const dayStr = primeDate.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+    if (dayOffsetOrDate === 1) dayLabelEl.textContent = `Tomorrow · ${dayStr}`;
+    else if (dayOffsetOrDate === 2) dayLabelEl.textContent = `Day 2 (+2d) · ${dayStr}`;
+    else if (dayOffsetOrDate === 3) dayLabelEl.textContent = `Day 3 (+3d) · ${dayStr}`;
+    else if (dayOffsetOrDate === 0) dayLabelEl.textContent = `Today · ${dayStr}`;
+    else dayLabelEl.textContent = `Custom Date · ${dayStr}`;
+  }
+
+  if (autoSelect) {
+    let target = primeDate;
+    if (currentSelectedSlotType === 'us_lunch') target = lunchDate;
+    else if (currentSelectedSlotType === 'us_evening') target = eveningDate;
+    $('#ytu-time').value = toLocalISOString(target);
+    updateTimezonePreview(target);
+    $$('#ytu-three-slots .ytu-slot-btn').forEach((b) => b.classList.toggle('active', b.dataset.slot === currentSelectedSlotType));
+  }
+}
+
+function renderMatrixView() {
+  const container = $('#ytu-matrix-container');
+  if (!container) return;
+
+  const days = [
+    { offset: 1, label: 'Tomorrow (Day 1)', badge: 'Recommended' },
+    { offset: 2, label: 'Day 2 (+2 Days)', badge: '' },
+    { offset: 3, label: 'Day 3 (+3 Days)', badge: '' },
+  ];
+
+  let html = '';
+  for (const day of days) {
+    const lunch = getTargetSlotForDay('America/New_York', day.offset, 12, 0);
+    const evening = getTargetSlotForDay('America/New_York', day.offset, 17, 30);
+    const prime = getTargetSlotForDay('America/New_York', day.offset, 20, 30);
+
+    const dateStr = prime.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+
+    html += `
+      <div style="border:1px solid var(--rule);border-radius:8px;padding:10px 12px;background:#fff;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="font-size:13px;color:var(--ink)">📅 ${day.label} <span style="font-weight:400;color:var(--soft)">(${dateStr})</span></strong>
+          ${day.badge ? `<span class="chip on" style="font-size:10.5px">${day.badge}</span>` : ''}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px">
+          <button type="button" class="ghost ytu-matrix-btn" data-iso="${lunch.toISOString()}" style="text-align:left;padding:8px 10px;font-size:11.5px">
+            <div><strong>🥪 Lunch: 12:00 PM EST</strong></div>
+            <div style="color:var(--soft);font-size:11px">🇮🇳 10:30 PM IST</div>
+          </button>
+          <button type="button" class="ghost ytu-matrix-btn" data-iso="${evening.toISOString()}" style="text-align:left;padding:8px 10px;font-size:11.5px">
+            <div><strong>🌆 Evening: 5:30 PM EST</strong></div>
+            <div style="color:var(--soft);font-size:11px">🇮🇳 4:00 AM IST (+1)</div>
+          </button>
+          <button type="button" class="ghost ytu-matrix-btn" data-iso="${prime.toISOString()}" style="text-align:left;padding:8px 10px;font-size:11.5px;border-color:var(--signal)">
+            <div><strong style="color:var(--signal)">🏆 Prime: 8:30 PM EST</strong></div>
+            <div style="color:var(--soft);font-size:11px">🇮🇳 7:00 AM IST (+1)</div>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+  container.innerHTML = html;
+
+  $$('.ytu-matrix-btn', container).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const iso = btn.dataset.iso;
+      if (!iso) return;
+      const d = new Date(iso);
+      $('#ytu-time').value = toLocalISOString(d);
+      updateTimezonePreview(d);
+      $$('.ytu-matrix-btn', container).forEach((b) => b.classList.toggle('active', b === btn));
+      $$('#ytu-three-slots .ytu-slot-btn').forEach((b) => b.classList.remove('active'));
+      toast(`Selected: ${d.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} EST`);
+    });
+  });
+}
+
+async function openBatchScheduleModal() {
+  const p = state.project;
+  if (!p) return;
+  const modal = $('#batch-sched-modal');
+  if (!modal) return;
+
+  const renderedClips = (p.clips || []).filter((c) => c.outputFile);
+  if (!renderedClips.length) {
+    return toast('No rendered clips found. Please render clips before scheduling.', true);
+  }
+
+  const startSelect = $('#batch-start-day');
+  const previewBox = $('#batch-clips-preview');
+  const bar = $('#batch-sched-bar');
+  const msg = $('#batch-sched-msg');
+  const confirmBtn = $('#batch-sched-confirm');
+
+  if (bar) bar.hidden = true;
+  if (msg) msg.textContent = '';
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = '🚀 Confirm & Schedule All Shorts';
+  }
+
+  async function loadPreview() {
+    const startDay = startSelect ? Number(startSelect.value) : 1;
+    if (previewBox) {
+      previewBox.innerHTML = '<div style="padding:14px;text-align:center;color:var(--soft)">Calculating peak viral slots...</div>';
+    }
+    try {
+      const res = await api(`/api/projects/${p.id}/batch-slots?startDay=${startDay}`);
+      if (!res.items || !res.items.length) {
+        previewBox.innerHTML = '<div style="padding:14px;color:var(--soft);text-align:center">No rendered clips available to schedule.</div>';
+        return;
+      }
+
+      previewBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:700;color:var(--ink)">
+          <span>Allocating ${res.items.length} Short(s) into 3 daily peak slots</span>
+          <span class="chip on" style="font-size:11px">Consecutive Waterfall</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead>
+            <tr style="text-align:left;border-bottom:1px solid var(--rule);color:var(--soft)">
+              <th style="padding:4px 6px">#</th>
+              <th style="padding:4px 6px">Short Title</th>
+              <th style="padding:4px 6px">Scheduled Time (US EST / IST)</th>
+              <th style="padding:4px 6px">Window</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${res.items.map((it, idx) => {
+              const cl = it.clip;
+              const sl = it.slot;
+              const slotLabel = sl ? sl.usLabel : 'Pending';
+              const istLabel = sl ? sl.istLabel : '';
+              return `
+                <tr style="border-bottom:1px solid var(--rule-light,#f1f5f9)">
+                  <td style="padding:6px;font-weight:700;color:var(--soft)">${idx + 1}</td>
+                  <td style="padding:6px;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(cl.title)}">
+                    <strong>${esc(cl.title)}</strong>
+                  </td>
+                  <td style="padding:6px;color:var(--ink)">
+                    <div><strong>${esc(slotLabel)}</strong></div>
+                    <div style="font-size:11px;color:var(--soft)">${esc(istLabel)}</div>
+                  </td>
+                  <td style="padding:6px">
+                    <span class="chip on" style="font-size:10.5px">${(idx % 3 === 0) ? '🥪 Lunch' : (idx % 3 === 1 ? '🌆 Evening' : '🏆 Prime')}</span>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    } catch (err) {
+      if (previewBox) previewBox.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+    }
+  }
+
+  if (startSelect) {
+    startSelect.onchange = loadPreview;
+  }
+  await loadPreview();
+
+  if (!modal.open) modal.showModal();
+}
+
+function getNextTargetSlotDate(targetTz, targetHour, targetMinute = 0) {
+  const now = new Date();
+  for (let dayOffset = 0; dayOffset <= 3; dayOffset++) {
+    const probe = new Date(now.getTime() + dayOffset * 86400000);
+    const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: targetTz }).format(probe);
+    const iso = `${dateStr}T${String(targetHour).padStart(2, '0')}:${String(targetMinute).padStart(2, '0')}:00.000Z`;
+    const utcEpoch = new Date(iso).getTime();
+    const testDate = new Date(utcEpoch);
+    const tzHourStr = new Intl.DateTimeFormat('en-US', { timeZone: targetTz, hour: 'numeric', hour12: false }).format(testDate);
+    const tzMinStr = new Intl.DateTimeFormat('en-US', { timeZone: targetTz, minute: 'numeric' }).format(testDate);
+    const tzHour = parseInt(tzHourStr, 10) % 24;
+    const tzMin = parseInt(tzMinStr, 10);
+    const diffMinutes = (targetHour * 60 + targetMinute) - (tzHour * 60 + tzMin);
+    const finalDate = new Date(utcEpoch + diffMinutes * 60 * 1000);
+    if (finalDate.getTime() - now.getTime() > 15 * 60 * 1000) {
+      return finalDate;
+    }
+  }
+  return new Date(now.getTime() + 2 * 3600000);
+}
+
 async function openYouTubeUploadModal(id) {
   const c = clipOf(id);
   if (!c) return;
@@ -1694,15 +2108,31 @@ async function openYouTubeUploadModal(id) {
   // Auto-fill Description & Hashtags
   const tagsList = (c.hashtags || []).map((h) => (h.startsWith('#') ? h : `#${h}`));
   if (!tagsList.some((t) => t.toLowerCase() === '#shorts')) tagsList.push('#Shorts');
+  if (!tagsList.some((t) => t.toLowerCase() === '#the1percentmindset')) tagsList.unshift('#The1PercentMindset');
   const desc = c.description || c.title || '';
   $('#ytu-desc').value = `${desc}\n\n${tagsList.join(' ')}`.trim();
   $('#ytu-tags').value = (c.hashtags || []).join(', ');
 
-  // Default predefined schedule time: Tomorrow 10:00 AM
-  const defTime = new Date();
-  defTime.setDate(defTime.getDate() + 1);
-  defTime.setHours(10, 0, 0, 0);
-  $('#ytu-time').value = toLocalISOString(defTime);
+  // Reset date selection state to Tomorrow (Day 1) and US Prime
+  currentSchedDayOffset = 1;
+  currentSchedCustomDate = null;
+  currentSelectedSlotType = 'us_prime';
+
+  $$('#ytu-day-pills button').forEach((b) => b.classList.toggle('on', b.dataset.dayOffset === '1'));
+  if ($('#ytu-custom-date-box')) $('#ytu-custom-date-box').style.display = 'none';
+  if ($('#ytu-custom-date-input')) {
+    const tom = new Date(Date.now() + 86400000);
+    $('#ytu-custom-date-input').value = tom.toISOString().slice(0, 10);
+  }
+
+  // Reset subtabs to standard view
+  $$('#ytu-tz-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tzTab === 'none'));
+  if ($('#ytu-tab-matrix')) $('#ytu-tab-matrix').hidden = true;
+  if ($('#ytu-tab-in')) $('#ytu-tab-in').hidden = true;
+
+  // Update dynamic 3 slots UI and auto-select US Prime for Tomorrow
+  updateDaySlotsUI(1, true);
+  renderMatrixView();
 
   // Status message
   const statusEl = $('#yt-upload-status');
@@ -1803,13 +2233,141 @@ function wireYouTubeModals() {
     }
   });
 
+  // Time input change listener
+  $('#ytu-time')?.addEventListener('input', () => {
+    const v = $('#ytu-time').value;
+    if (v) {
+      const d = new Date(v);
+      updateTimezonePreview(d);
+      $$('.ytu-slot-btn').forEach((b) => b.classList.remove('active'));
+    }
+  });
+
+  // Mode change
   $('#ytu-mode')?.addEventListener('change', () => {
     const isSchedule = $('#ytu-mode').value === 'schedule';
     $('#ytu-time-box').hidden = !isSchedule;
-    $('#ytu-quick-times').hidden = !isSchedule;
+    $('#ytu-schedule-panels').hidden = !isSchedule;
   });
 
-  $('#ytu-quick-times')?.addEventListener('click', (e) => {
+  // Step 1: Day pills click handler (Tomorrow / Day 2 / Day 3 / Today / Custom)
+  $('#ytu-day-pills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-day-offset]');
+    if (!btn) return;
+    const offset = btn.dataset.dayOffset;
+    $$('#ytu-day-pills button').forEach((b) => b.classList.toggle('on', b === btn));
+    if (offset === 'custom') {
+      const customBox = $('#ytu-custom-date-box');
+      if (customBox) customBox.style.display = 'block';
+      const customInput = $('#ytu-custom-date-input');
+      if (customInput && !customInput.value) {
+        const tom = new Date(Date.now() + 86400000);
+        customInput.value = tom.toISOString().slice(0, 10);
+      }
+      currentSchedDayOffset = 'custom';
+      currentSchedCustomDate = customInput ? customInput.value : null;
+      updateDaySlotsUI(currentSchedCustomDate || 1, true);
+    } else {
+      const customBox = $('#ytu-custom-date-box');
+      if (customBox) customBox.style.display = 'none';
+      currentSchedDayOffset = Number(offset);
+      updateDaySlotsUI(currentSchedDayOffset, true);
+    }
+  });
+
+  // Custom date input change
+  $('#ytu-custom-date-input')?.addEventListener('input', () => {
+    const val = $('#ytu-custom-date-input').value;
+    if (val && currentSchedDayOffset === 'custom') {
+      currentSchedCustomDate = val;
+      updateDaySlotsUI(val, true);
+    }
+  });
+
+  // Tab switching (Standard View vs Next 3 Days Full Matrix vs India Peak)
+  $('#ytu-tz-tabs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tz-tab]');
+    if (!b) return;
+    const tab = b.dataset.tzTab;
+    $$('#ytu-tz-tabs button').forEach((btn) => btn.classList.toggle('on', btn === b));
+    if ($('#ytu-tab-matrix')) $('#ytu-tab-matrix').hidden = tab !== 'matrix';
+    if ($('#ytu-tab-in')) $('#ytu-tab-in').hidden = tab !== 'in';
+    if (tab === 'matrix') {
+      renderMatrixView();
+    }
+  });
+
+  // Step 2: Slot buttons click (All 3 Options or India Domestic)
+  $$('.ytu-slot-btn')?.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = btn.dataset.slot;
+      const targetDay = currentSchedDayOffset === 'custom' ? (currentSchedCustomDate || 1) : currentSchedDayOffset;
+      let targetDate;
+      if (slot === 'us_lunch') {
+        currentSelectedSlotType = 'us_lunch';
+        targetDate = getTargetSlotForDay('America/New_York', targetDay, 12, 0);
+      } else if (slot === 'us_evening') {
+        currentSelectedSlotType = 'us_evening';
+        targetDate = getTargetSlotForDay('America/New_York', targetDay, 17, 30);
+      } else if (slot === 'us_prime') {
+        currentSelectedSlotType = 'us_prime';
+        targetDate = getTargetSlotForDay('America/New_York', targetDay, 20, 30);
+      } else if (slot === 'in_dinner') {
+        targetDate = getTargetSlotForDay('Asia/Kolkata', targetDay, 20, 30);
+      } else if (slot === 'in_morning') {
+        targetDate = getTargetSlotForDay('Asia/Kolkata', targetDay, 9, 0);
+      } else if (slot === 'in_evening') {
+        targetDate = getTargetSlotForDay('Asia/Kolkata', targetDay, 18, 0);
+      }
+
+      if (targetDate) {
+        $('#ytu-time').value = toLocalISOString(targetDate);
+        updateTimezonePreview(targetDate);
+        $$('.ytu-slot-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      }
+    });
+  });
+
+  // Batch Multi-Day Scheduling Dialog buttons
+  $('#batch-sched-confirm')?.addEventListener('click', async () => {
+    const p = state.project;
+    if (!p) return;
+    const btn = $('#batch-sched-confirm');
+    const bar = $('#batch-sched-bar');
+    const msg = $('#batch-sched-msg');
+    const startSelect = $('#batch-start-day');
+    const startDay = startSelect ? Number(startSelect.value) : 1;
+
+    btn.disabled = true;
+    btn.textContent = 'Scheduling All Shorts…';
+    if (bar) bar.hidden = false;
+    if (bar) bar.querySelector('i').style.width = '30%';
+    if (msg) msg.textContent = 'Allocating YouTube cloud schedule slots and dispatching uploads…';
+
+    try {
+      const res = await post(`/api/projects/${p.id}/batch-schedule`, { startDay });
+      if (bar) bar.querySelector('i').style.width = '100%';
+      if (msg) msg.textContent = `✓ Successfully scheduled ${res.scheduledCount} Short(s) across consecutive days!`;
+      toast(`🚀 Batch scheduled ${res.scheduledCount} Shorts on YouTube!`);
+      await selectProject(p.id);
+      setTimeout(() => {
+        $('#batch-sched-modal')?.close();
+      }, 1400);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '🚀 Confirm & Schedule All Shorts';
+      if (bar) bar.hidden = true;
+      if (msg) msg.textContent = '';
+      toast(err.message, true);
+    }
+  });
+
+  $('#batch-sched-cancel')?.addEventListener('click', () => {
+    $('#batch-sched-modal')?.close();
+  });
+
+  // Quick offset click
+  $('#ytu-tab-quick')?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const offset = b.dataset.offset;
@@ -1819,15 +2377,60 @@ function wireYouTubeModals() {
       d.setTime(d.getTime() + Number(offset) * 3600000);
     } else if (preset === 'tonight') {
       if (d.getHours() >= 20) d.setDate(d.getDate() + 1);
-      d.setHours(20, 0, 0, 0);
+      d.setHours(20, 30, 0, 0);
     } else if (preset === 'tomorrow_morning') {
       d.setDate(d.getDate() + 1);
       d.setHours(10, 0, 0, 0);
-    } else if (preset === 'tomorrow_evening') {
-      d.setDate(d.getDate() + 1);
-      d.setHours(18, 0, 0, 0);
     }
     $('#ytu-time').value = toLocalISOString(d);
+    updateTimezonePreview(d);
+    $$('.ytu-slot-btn').forEach((btn) => btn.classList.remove('active'));
+  });
+
+  // AI Description & Hashtags generator
+  $('#ytu-gen-ai')?.addEventListener('click', async () => {
+    if (!ytActiveClipId) return;
+    const btn = $('#ytu-gen-ai');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="ai-sparkle">⏳</span> Generating with AI…`;
+    try {
+      const res = await api(`/api/clips/${ytActiveClipId}/describe`, { method: 'POST' });
+      if (res.description) {
+        const hashtags = (res.hashtags || []).map((h) => (h.startsWith('#') ? h : `#${h}`));
+        $('#ytu-desc').value = `${res.description}\n\n${hashtags.join(' ')}`.trim();
+        $('#ytu-tags').value = (res.hashtags || []).join(', ');
+        const c = clipOf(ytActiveClipId);
+        if (c) {
+          c.description = res.description;
+          c.hashtags = res.hashtags;
+        }
+        toast('✨ Viral description & hashtags generated with AI!');
+      }
+    } catch (err) {
+      toast(`AI generation failed: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  });
+
+  // Copy title, description & hashtags to clipboard
+  $('#ytu-copy-all')?.addEventListener('click', () => {
+    const title = $('#ytu-title')?.value || '';
+    const desc = $('#ytu-desc')?.value || '';
+    const tags = $('#ytu-tags')?.value || '';
+    const text = `${title}\n\n${desc}\n\n${tags}`;
+    navigator.clipboard?.writeText(text).then(() => {
+      toast('📋 Title, description & hashtags copied to clipboard!');
+    }).catch(() => {
+      toast('Could not copy to clipboard', true);
+    });
+  });
+
+  // Cancel button
+  $('#ytu-close-btn')?.addEventListener('click', () => {
+    $('#yt-upload-modal')?.close();
   });
 
   $('#ytu-submit')?.addEventListener('click', async () => {
@@ -1898,6 +2501,170 @@ function wireYouTubeModals() {
       if (uModal?.open && ytActiveClipId) openYouTubeUploadModal(ytActiveClipId);
     }
   });
+}
+
+function wireAutopilot() {
+  const btn = $('#autopilot-btn');
+  const modal = $('#autopilot-modal');
+  if (!btn || !modal) return;
+
+  btn.addEventListener('click', () => {
+    modal.showModal();
+    loadAutopilotStatus();
+  });
+
+  const minScoreInput = $('#auto-min-score');
+  const minScoreVal = $('#auto-min-score-val');
+  if (minScoreInput && minScoreVal) {
+    minScoreInput.addEventListener('input', () => {
+      minScoreVal.textContent = minScoreInput.value;
+    });
+  }
+
+  const launchBtn = $('#auto-launch-btn');
+  if (launchBtn) {
+    launchBtn.addEventListener('click', async () => {
+      const url = $('#auto-yt-url')?.value?.trim();
+      const minScore = Number($('#auto-min-score')?.value) || 85;
+      if (!url) {
+        toast('Please enter a YouTube podcast link', true);
+        return;
+      }
+      launchBtn.disabled = true;
+      launchBtn.textContent = '⏳ Launching...';
+      try {
+        await api('/api/autopilot/run', { method: 'POST', body: JSON.stringify({ url, minScore }) });
+        toast('⚡ Zero-Touch Autopilot started! Curation & scheduling running in background.');
+        if ($('#auto-yt-url')) $('#auto-yt-url').value = '';
+        modal.close();
+        loadProjects();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        launchBtn.disabled = false;
+        launchBtn.textContent = '⚡ Start Zero-Touch Autopilot';
+      }
+    });
+  }
+
+  const tgSaveBtn = $('#auto-tg-save');
+  if (tgSaveBtn) {
+    tgSaveBtn.addEventListener('click', async () => {
+      const token = $('#auto-tg-token')?.value?.trim();
+      const chat = $('#auto-tg-chat')?.value?.trim();
+      tgSaveBtn.disabled = true;
+      tgSaveBtn.textContent = 'Saving...';
+      try {
+        await api('/api/telegram/config', {
+          method: 'POST',
+          body: JSON.stringify({ botToken: token, allowedChatId: chat || null }),
+        });
+        toast('Telegram configuration saved!');
+        await loadAutopilotStatus();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        tgSaveBtn.disabled = false;
+        tgSaveBtn.textContent = 'Save & Connect Bot';
+      }
+    });
+  }
+}
+
+async function loadAutopilotStatus() {
+  const statusEl = $('#auto-tg-status');
+  const listEl = $('#auto-schedule-list');
+  try {
+    const data = await api('/api/autopilot/status');
+    if (statusEl) {
+      if (data.telegram?.active) {
+        statusEl.innerHTML = '<span style="color:#15803d;font-weight:600">✅ Telegram Bot Active & Listening</span>';
+      } else if (data.telegram?.configured) {
+        statusEl.innerHTML = '<span style="color:#b45309">⚠️ Bot Token Saved (Connecting...)</span>';
+      } else {
+        statusEl.innerHTML = '<span style="color:var(--soft)">Not configured</span>';
+      }
+    }
+
+    if (listEl) {
+      const scheduled = data.scheduled || [];
+      const upcoming = data.upcomingSlots || [];
+
+      if (!scheduled.length && !upcoming.length) {
+        listEl.innerHTML = '<p class="note">No scheduled videos yet.</p>';
+        return;
+      }
+
+      let html = '';
+      if (scheduled.length) {
+        html += '<div style="margin-bottom:12px"><strong style="font-size:13px">Queue of Scheduled YouTube Shorts:</strong></div>';
+        html += scheduled.slice(0, 6).map((s) => `
+          <div class="sched-slot-card">
+            <div>
+              <div class="sched-slot-title">${esc(s.title)}</div>
+              <div class="sched-slot-time">🕒 ${s.usDateLabel} EST</div>
+              <div class="sched-slot-ist">🇮🇳 ${s.istDateLabel} IST</div>
+            </div>
+            <div>
+              <span class="sched-badge ${s.status === 'scheduled' ? '' : 'queued'}">${s.status === 'scheduled' ? 'Scheduled on YT' : 'Ready locally'}</span>
+              ${s.videoUrl ? `<a href="${s.videoUrl}" target="_blank" class="ghost" style="padding:2px 8px;font-size:11px;margin-left:6px">View</a>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (upcoming.length) {
+        html += '<div style="margin-top:14px;margin-bottom:6px"><strong style="font-size:13px">Next Available US Peak Slots:</strong></div>';
+        html += upcoming.slice(0, 3).map((slot) => `
+          <div style="font-size:12px;padding:6px 10px;background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.2);border-radius:6px;margin-bottom:4px;color:var(--soft)">
+            ⚡ <strong style="color:#b8860b">${slot.usLabel}</strong> (<em>${slot.istLabel}</em>)
+          </div>
+        `).join('');
+      }
+
+      listEl.innerHTML = html;
+    }
+
+    const histStatsEl = $('#auto-history-stats');
+    const histListEl = $('#auto-history-list');
+    if (data.historyStats) {
+      const hs = data.historyStats;
+      if (histStatsEl) {
+        histStatsEl.innerHTML = `
+          <span>Total Evaluated: <strong>${hs.totalClips}</strong></span> • 
+          <span style="color:#15803d">✅ Shared: <strong>${hs.sharedToYt}</strong></span> • 
+          <span style="color:#b45309">📁 Saved Locally: <strong>${hs.readyLocal}</strong></span> • 
+          <span style="color:var(--soft)">⏭️ Skipped: <strong>${hs.skipped}</strong></span>
+        `;
+      }
+      if (histListEl) {
+        if (!hs.records?.length) {
+          histListEl.innerHTML = '<p class="note">No audit records yet. Run autopilot on an episode to view history.</p>';
+        } else {
+          histListEl.innerHTML = hs.records.slice(0, 20).map((r) => {
+            const isShared = r.status === 'shared';
+            const isReady = r.status === 'not_shared_ready';
+            const badgeColor = isShared ? '#15803d' : isReady ? '#b45309' : '#64748b';
+            const badgeText = isShared ? 'Shared to YouTube' : isReady ? 'Saved Locally (Ready)' : 'Skipped';
+            return `
+              <div class="sched-slot-card" style="padding:8px 12px;margin-bottom:6px">
+                <div style="flex:1;min-width:0">
+                  <div class="sched-slot-title" style="font-size:12.5px">${esc(r.clipTitle)}</div>
+                  <div style="font-size:11.5px;color:var(--soft);margin-top:2px">${esc(r.shareReason || '')}</div>
+                </div>
+                <div style="flex-shrink:0;text-align:right">
+                  <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:700;background:rgba(0,0,0,0.06);color:${badgeColor}">${badgeText}</span>
+                  ${r.videoUrl ? `<a href="${r.videoUrl}" target="_blank" class="ghost" style="padding:2px 6px;font-size:10px;margin-left:4px">View</a>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Error loading status';
+  }
 }
 
 document.addEventListener('keydown', (e) => {

@@ -3,11 +3,11 @@ import path from 'node:path';
 import { db, save, uid, projectDir, dirs } from './store.js';
 import { probe, extractWav, energyPerSecond, makeProxy, grabFrame } from './ffmpeg.js';
 import { transcribe } from './transcribe.js';
-import { findHighlights, proofreadCaption } from './highlights.js';
+import { findHighlights, proofreadCaption, describeClip } from './highlights.js';
 import { clipWords } from './captions.js';
 import { llmEnabled } from './llm.js';
 import { addUsage, blankUsage, tokenLimits } from './usage.js';
-import { downloadYouTube, youtubeDuration } from './youtube.js';
+import { downloadYouTube, youtubeDuration, downloadYouTubeTranscript } from './youtube.js';
 import { renderQueue } from './queue.js';
 import { renderClip } from './render.js';
 import { registerTask, unregisterTask } from './tasks.js';
@@ -110,6 +110,21 @@ export async function runAnalysis(projectId) {
     const energyPath = path.join(dir, 'energy.json');
     let transcript = fs.existsSync(transcriptPath) ? JSON.parse(fs.readFileSync(transcriptPath, 'utf8')) : null;
     let energy = fs.existsSync(energyPath) ? JSON.parse(fs.readFileSync(energyPath, 'utf8')) : [];
+
+    // Fast-path: Download YouTube subtitles/auto-captions directly (2 seconds instead of 45min CPU Whisper)
+    if (!transcript && p.source?.type === 'youtube' && p.source?.url) {
+      step(p, 'Fetching YouTube captions', 20);
+      try {
+        transcript = await downloadYouTubeTranscript(p.source.url, dir, { signal });
+        if (transcript?.segments?.length) {
+          console.log(`[pipeline] Instantly fetched ${transcript.segments.length} caption segments from YouTube!`);
+          fs.writeFileSync(transcriptPath, JSON.stringify(transcript));
+        }
+      } catch (err) {
+        console.warn('[pipeline] YouTube caption fetch failed, will use audio transcription:', err.message);
+      }
+    }
+
     if (info.hasAudio && (!transcript || !energy.length)) {
       step(p, 'Reading the audio', 22);
       const wav = path.join(dir, 'audio.wav');
@@ -148,7 +163,7 @@ export async function runAnalysis(projectId) {
       transcript,
       energy,
       duration: info.duration,
-      opts: p.options,
+      opts: p.options || p.opts || {},
       tokenBudget: limits.project,
       onUsage: (usage) => {
         p.usage = addUsage(p.usage, usage);
@@ -180,7 +195,7 @@ export async function runAnalysis(projectId) {
         score: c.score,
         scores: c.scores,
         segments: [{ start: round(c.start), end: round(c.end) }],
-        aspect: p.options.aspect || '9:16',
+        aspect: (p.options?.aspect || p.opts?.aspect || '9:16'),
         settings: defaultSettings(),
         status: 'idle',
         progress: 0,
@@ -195,17 +210,20 @@ export async function runAnalysis(projectId) {
       step(p, 'Preparing clips', 85 + (++i / clips.length) * 8);
     }
 
-    // Auto-fix captions with AI (Method 1: Automatic speech-to-text cleanup)
+    // Auto-fix captions & generate viral descriptions with AI
     const autoFixCaptions = process.env.AUTO_FIX_CAPTIONS !== '0' && llmEnabled() && transcript?.segments?.length;
     if (autoFixCaptions) {
-      step(p, 'Polishing captions with AI', 94);
+      step(p, 'Polishing captions & generating viral copy with AI', 94);
       await Promise.all(
         createdClips.map(async (c) => {
           try {
             const rawWords = clipWords(transcript, c.segments);
             const rawText = rawWords.map((w) => w.w).join(' ').trim();
             if (rawText) {
-              const fixed = await proofreadCaption(rawText);
+              const [fixed, desc] = await Promise.all([
+                proofreadCaption(rawText).catch(() => null),
+                describeClip(rawText, c.title).catch(() => null),
+              ]);
               if (fixed?.text && fixed.text !== rawText) {
                 c.settings.captions.textOverride = fixed.text;
                 if (/[\u0900-\u097F]/.test(fixed.text)) {
@@ -214,6 +232,14 @@ export async function runAnalysis(projectId) {
                 if (fixed.usage) {
                   c.usage = addUsage(c.usage || blankUsage(), fixed.usage);
                   p.usage = addUsage(p.usage || blankUsage(), fixed.usage);
+                }
+              }
+              if (desc?.description) {
+                c.description = desc.description;
+                c.hashtags = desc.hashtags || [];
+                if (desc.usage) {
+                  c.usage = addUsage(c.usage || blankUsage(), desc.usage);
+                  p.usage = addUsage(p.usage || blankUsage(), desc.usage);
                 }
               }
             }

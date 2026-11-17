@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440" width="2560" height="1440">
+  <defs>
+    <!-- Background Gradient (Deep Cinematic Luxury) -->
+    <radialGradient id="bannerBg" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#161b28" />
+      <stop offset="45%" stop-color="#0a0c12" />
+      <stop offset="100%" stop-color="#030406" />
+    </radialGradient>
+
+    <!-- Metallic Gold Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0aa" />
+      <stop offset="30%" stop-color="#ffd54f" />
+      <stop offset="60%" stop-color="#d4af37" />
+      <stop offset="90%" stop-color="#9a7407" />
+      <stop offset="100%" stop-color="#fdd835" />
+    </linearGradient>
+
+    <!-- Emerald / Cyan Subtle Tech Glow -->
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00e5a3" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#00d2ff" stop-opacity="0.4" />
+    </linearGradient>
+
+    <!-- Ambient Shadow & Glow -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="30" flood-color="#000000" flood-opacity="0.9" />
+    </filter>
+  </defs>
+
+  <!-- Full Canvas Background -->
+  <rect width="2560" height="1440" fill="url(#bannerBg)" />
+
+  <!-- Background Decorative Geometric Grid / Tech Mesh -->
+  <g opacity="0.06" stroke="#ffffff" stroke-width="1">
+    <line x1="0" y1="200" x2="2560" y2="200" />
+    <line x1="0" y1="400" x2="2560" y2="400" />
+    <line x1="0" y1="600" x2="2560" y2="600" />
+    <line x1="0" y1="840" x2="2560" y2="840" />
+    <line x1="0" y1="1040" x2="2560" y2="1040" />
+    <line x1="0" y1="1240" x2="2560" y2="1240" />
+
+    <line x1="300" y1="0" x2="300" y2="1440" />
+    <line x1="700" y1="0" x2="700" y2="1440" />
+    <line x1="1280" y1="0" x2="1280" y2="1440" />
+    <line x1="1860" y1="0" x2="1860" y2="1440" />
+    <line x1="2260" y1="0" x2="2260" y2="1440" />
+  </g>
+
+  <!-- Ambient Light Orbs -->
+  <circle cx="1280" cy="720" r="450" fill="#d4af37" opacity="0.06" filter="url(#glow)" />
+  <circle cx="680" cy="700" r="300" fill="#00e5a3" opacity="0.04" filter="url(#glow)" />
+  <circle cx="1880" cy="700" r="300" fill="#1f4fff" opacity="0.04" filter="url(#glow)" />
+
+  <!-- Subtle Acoustic Waveforms across the middle band -->
+  <g opacity="0.12" stroke="url(#goldGrad)" stroke-width="2" stroke-linecap="round">
+    <!-- Left Waveform -->
+    <line x1="200" y1="720" x2="200" y2="720" />
+    <line x1="240" y1="680" x2="240" y2="760" stroke-width="3" />
+    <line x1="280" y1="640" x2="280" y2="800" stroke-width="4" />
+    <line x1="320" y1="690" x2="320" y2="750" stroke-width="3" />
+    <line x1="360" y1="620" x2="360" y2="820" stroke-width="4" />
+    <line x1="400" y1="670" x2="400" y2="770" stroke-width="3" />
+    <line x1="440" y1="700" x2="440" y2="740" stroke-width="2" />
+
+    <!-- Right Waveform -->
+    <line x1="2120" y1="700" x2="2120" y2="740" stroke-width="2" />
+    <line x1="2160" y1="660" x2="2160" y2="780" stroke-width="3" />
+    <line x1="2200" y1="620" x2="2200" y2="820" stroke-width="4" />
+    <line x1="2240" y1="680" x2="2240" y2="760" stroke-width="3" />
+    <line x1="2280" y1="630" x2="2280" y2="810" stroke-width="4" />
+    <line x1="2320" y1="670" x2="2320" y2="770" stroke-width="3" />
+    <line x1="2360" y1="720" x2="2360" y2="720" />
+  </g>
+
+  <!-- ============================================================== -->
+  <!-- CENTRAL SAFE ZONE (Y: 508 to 931, X: 507 to 2053)              -->
+  <!-- Perfectly visible on Desktop, Tablets, Mobile, and TVs        -->
+  <!-- ============================================================== -->
+  <g transform="translate(1280, 720)" text-anchor="middle" filter="url(#cardShadow)">
+
+    <!-- Top Accent Bar: Curated World-Class Audio -->
+    <g transform="translate(0, -115)">
+      <rect x="-180" y="-18" width="360" height="36" rx="18" fill="rgba(255,255,255,0.06)" stroke="rgba(212,175,55,0.3)" stroke-width="1.5" />
+      <text x="0" y="5" font-family="'Montserrat', system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="4" fill="url(#goldGrad)">
+        ★ PODCAST ARCHIVE &amp; INSIGHTS ★
+      </text>
+    </g>
+
+    <!-- Main Title: THE 1% MINDSET -->
+    <text x="0" y="5" font-family="'Montserrat', 'Bricolage Grotesque', 'Arial Black', sans-serif" font-size="78" font-weight="900" letter-spacing="14" fill="#ffffff">
+      THE <tspan fill="url(#goldGrad)">1%</tspan> MINDSET
+    </text>
+
+    <!-- Subtitle: Value Proposition -->
+    <text x="0" y="58" font-family="'Montserrat', system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="6" fill="#cbd5e1">
+      DAILY 60-SECOND INSIGHTS FROM THE WORLD'S GREATEST MINDS
+    </text>
+
+    <!-- Category Pills / Badges -->
+    <g transform="translate(0, 105)">
+      <text x="0" y="0" font-family="'Montserrat', system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="3" fill="#94a3b8">
+        PSYCHOLOGY  •  WEALTH  •  DISCIPLINE  •  BIOHACKING  •  SUCCESS
+      </text>
+    </g>
+
+    <!-- Upload Schedule Callout -->
+    <g transform="translate(0, 142)">
+      <text x="0" y="0" font-family="'Montserrat', system-ui, sans-serif" font-size="12.5" font-weight="800" letter-spacing="2" fill="url(#cyanGrad)">
+        ⚡ NEW SHORTS EVERY DAY AT 12:00 PM &amp; 5:30 PM EST
+      </text>
+    </g>
+  </g>
+
+  <!-- Sleek Subtle Gold Border on Safe Zone Boundary -->
+  <line x1="680" y1="535" x2="1880" y2="535" stroke="rgba(212,175,55,0.2)" stroke-width="1" />
+  <line x1="680" y1="905" x2="1880" y2="905" stroke="rgba(212,175,55,0.2)" stroke-width="1" />
+</svg>

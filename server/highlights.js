@@ -198,20 +198,31 @@ export async function describeClip(text, title) {
     try {
       const slice = text.slice(0, Math.min(3000, (limits.clip || 8000) * 4));
       const res = await llm(
-        'You write social post copy. Return ONLY JSON: {"description":"1-2 punchy sentences, no hashtags","hashtags":["5-8 lowercase tags without #"]}',
-        `Clip title: ${title}\nTranscript: ${slice}`,
-        { maxTokens: Math.min(400, limits.clip || 400) }
+        'You are a viral YouTube Shorts marketer for "The 1% Mindset" channel. Write an ultra-engaging description with a curiosity hook, mind-expanding takeaway, and high-converting hashtags. Return ONLY JSON with this format:\n{"description":"2-3 punchy sentences with an intriguing hook and call to action. No hashtags inside description.","hashtags":["the1percentmindset","shorts","mindset","psychology","viral","focus","discipline"]}',
+        `Clip title: ${title}\nTranscript:\n${slice}`,
+        { maxTokens: Math.min(500, limits.clip || 500) }
       );
       const j = parseJSON(res.text);
-      return { description: j.description, hashtags: (j.hashtags || []).map((h) => String(h).replace(/^#/, '')), usage: res.usage };
+      let hashtags = (j.hashtags || []).map((h) => String(h).replace(/^#/, '').toLowerCase().trim()).filter(Boolean);
+      if (!hashtags.includes('the1percentmindset')) hashtags.unshift('the1percentmindset');
+      if (!hashtags.includes('shorts')) hashtags.unshift('shorts');
+      return {
+        description: j.description || title,
+        hashtags: Array.from(new Set(hashtags)).slice(0, 10),
+        usage: res.usage,
+      };
     } catch (e) {
       console.warn('[describe] LLM failed:', e.message);
     }
   }
-  const stop = new Set('this that with have from they them were what when your about there their would could which because just like really very than then also into over only some more been will being'.split(' '));
+  const stop = new Set(
+    'this that with have from they them were what when your about there their would could which because just like really very than then also into over only some more been will being'.split(' ')
+  );
   const freq = {};
   for (const w of (text || '').toLowerCase().match(/[a-z]{5,}/g) || []) if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1;
   const tags = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
+  if (!tags.includes('the1percentmindset')) tags.unshift('the1percentmindset');
+  if (!tags.includes('shorts')) tags.unshift('shorts');
   return { description: title, hashtags: tags };
 }
 

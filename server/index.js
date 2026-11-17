@@ -34,6 +34,18 @@ import {
   saveYouTubeCredentials,
   uploadShortToYouTube,
 } from './youtube_api.js';
+import { runAutoPipeline } from './auto_pipeline.js';
+import { getNextUsPeakSlots, listScheduledShorts, scheduleClipForYouTube, getHistoryStats } from './scheduler.js';
+import {
+  loadTelegramConfig,
+  saveTelegramConfig,
+  getTelegramToken,
+  getAllowedChatId,
+  testTelegramToken,
+  startTelegramBot,
+  stopTelegramBot,
+  isBotActive,
+} from './telegram_bot.js';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const PORT = Number(process.env.PORT || 3000);
@@ -216,6 +228,18 @@ route('GET', '/api/projects', async (req, res) => {
 route('GET', '/api/projects/(\\w+)', async (req, res, m) => {
   const p = db.projects[m[1]];
   if (!p) return fail(res, 404, 'Project not found');
+  send(res, 200, publicProject(p));
+});
+
+route('PATCH', '/api/projects/(\\w+)', async (req, res, m) => {
+  const p = db.projects[m[1]];
+  if (!p) return fail(res, 404, 'Project not found');
+  const b = await readJSON(req);
+  if (typeof b.title === 'string') {
+    const trimmed = b.title.trim().slice(0, 160);
+    p.title = trimmed || 'Untitled';
+  }
+  save();
   send(res, 200, publicProject(p));
 });
 
@@ -631,6 +655,190 @@ route('POST', '/api/clips/(\\w+)/youtube', async (req, res, m) => {
   send(res, 200, publicClip(c));
 });
 
+// ---------- autopilot & scheduler ----------
+route('GET', '/api/autopilot/status', async (req, res) => {
+  const telegram = {
+    configured: Boolean(getTelegramToken()),
+    active: isBotActive(),
+    allowedChatId: getAllowedChatId(),
+  };
+  const upcomingSlots = getNextUsPeakSlots(6, 1);
+  const scheduled = listScheduledShorts();
+  const historyStats = getHistoryStats();
+  send(res, 200, {
+    telegram,
+    upcomingSlots,
+    scheduled,
+    historyStats,
+  });
+});
+
+route('GET', '/api/projects/(\\w+)/batch-slots', async (req, res, m, url) => {
+  const p = db.projects[m[1]];
+  if (!p) return fail(res, 404, 'Project not found');
+  const startDayOffset = Math.max(0, parseInt(url.searchParams.get('startDay') || '1', 10));
+  const clips = Object.values(db.clips).filter((c) => c.projectId === p.id && c.outputFile).sort((a, b) => (b.score || 0) - (a.score || 0));
+  const count = Math.max(1, clips.length || 6);
+  const slots = getNextUsPeakSlots(count, 1, startDayOffset);
+  const items = clips.map((c, i) => ({
+    clip: { id: c.id, title: c.title, score: c.score, outputFile: c.outputFile, duration: c.segments.reduce((a, g) => a + g.end - g.start, 0) },
+    slot: slots[i] || null,
+  }));
+  send(res, 200, { ok: true, project: { id: p.id, title: p.title }, items, totalClips: clips.length });
+});
+
+route('POST', '/api/projects/(\\w+)/batch-schedule', async (req, res, m) => {
+  const p = db.projects[m[1]];
+  if (!p) return fail(res, 404, 'Project not found');
+  const b = await readJSON(req);
+  const startDayOffset = Math.max(0, parseInt(b.startDay ?? b.startDayOffset ?? '1', 10));
+  const clips = Object.values(db.clips).filter((c) => c.projectId === p.id && c.outputFile).sort((a, b) => (b.score || 0) - (a.score || 0));
+  if (!clips.length) return fail(res, 400, 'No rendered clips found to schedule. Render the clips first.');
+
+  const slots = getNextUsPeakSlots(clips.length, 1, startDayOffset);
+  const results = [];
+
+  for (let i = 0; i < clips.length; i++) {
+    const c = clips[i];
+    const s = slots[i];
+    if (!s) continue;
+    const filePath = path.join(projectDir(c.projectId), c.outputFile);
+    if (!fs.existsSync(filePath)) continue;
+
+    c.youtube = {
+      status: 'uploading',
+      progress: 0,
+      publishAt: s.utcIso,
+      privacyStatus: 'private',
+      error: null,
+    };
+    save();
+
+    uploadShortToYouTube({
+      filePath,
+      title: c.title ? (c.title.includes('#Shorts') ? c.title : `${c.title} #Shorts`) : 'The 1% Mindset #Shorts',
+      description: c.description || c.title || 'The 1% Mindset #Shorts',
+      hashtags: c.hashtags || ['the1percentmindset', 'shorts'],
+      publishAt: s.utcIso,
+      privacyStatus: 'private',
+      onProgress: (pct) => {
+        if (c.youtube && c.youtube.status === 'uploading') {
+          c.youtube.progress = pct;
+          save();
+        }
+      },
+    }).then((result) => {
+      c.youtube = {
+        status: 'uploaded',
+        progress: 100,
+        videoId: result.id,
+        videoUrl: result.url,
+        publishAt: s.utcIso,
+        privacyStatus: 'private',
+        error: null,
+        uploadedAt: Date.now(),
+      };
+      save();
+    }).catch((err) => {
+      c.youtube = {
+        status: 'error',
+        progress: 0,
+        publishAt: s.utcIso,
+        error: err.message,
+        uploadedAt: null,
+      };
+      save();
+    });
+
+    results.push({
+      clipId: c.id,
+      title: c.title,
+      score: c.score,
+      publishAt: s.utcIso,
+      usLabel: s.usLabel,
+      istLabel: s.istLabel,
+    });
+  }
+
+  send(res, 200, { ok: true, scheduledCount: results.length, scheduled: results });
+});
+
+route('GET', '/api/autopilot/history', async (req, res) => {
+  send(res, 200, getHistoryStats());
+});
+
+route('POST', '/api/autopilot/run', async (req, res) => {
+  const b = await readJSON(req);
+  if (!b.url) return fail(res, 400, 'YouTube URL is required');
+  try {
+    validateYouTubeUrl(b.url);
+  } catch (e) {
+    return fail(res, 400, e.message);
+  }
+
+  // Trigger in background
+  runAutoPipeline(b.url, {
+    minScore: Number(b.minScore) || 85,
+    maxClips: Number(b.maxClips) || 6,
+  }).catch((err) => console.error('[autopilot error]', err));
+
+  send(res, 200, {
+    ok: true,
+    message: 'Autopilot run initiated. Video is being downloaded and analyzed.',
+  });
+});
+
+route('GET', '/api/schedule', async (req, res) => {
+  send(res, 200, {
+    scheduled: listScheduledShorts(),
+    nextSlots: getNextUsPeakSlots(6, 1),
+  });
+});
+
+// ---------- telegram bot config ----------
+route('GET', '/api/telegram/status', async (req, res) => {
+  send(res, 200, {
+    configured: Boolean(getTelegramToken()),
+    active: isBotActive(),
+    allowedChatId: getAllowedChatId(),
+  });
+});
+
+route('POST', '/api/telegram/config', async (req, res) => {
+  const b = await readJSON(req);
+  const token = (b.botToken || '').trim();
+  const cfg = loadTelegramConfig();
+  if (token) cfg.botToken = token;
+  if (b.allowedChatId !== undefined) cfg.allowedChatId = b.allowedChatId ? String(b.allowedChatId).trim() : null;
+  saveTelegramConfig(cfg);
+
+  if (token) {
+    stopTelegramBot();
+    startTelegramBot();
+  } else {
+    stopTelegramBot();
+  }
+
+  send(res, 200, {
+    ok: true,
+    configured: Boolean(getTelegramToken()),
+    active: isBotActive(),
+    allowedChatId: getAllowedChatId(),
+  });
+});
+
+route('POST', '/api/telegram/test', async (req, res) => {
+  const b = await readJSON(req);
+  const token = (b.botToken || getTelegramToken() || '').trim();
+  if (!token) return fail(res, 400, 'No Telegram Bot Token provided');
+  try {
+    const me = await testTelegramToken(token);
+    send(res, 200, { ok: true, bot: me });
+  } catch (e) {
+    fail(res, 400, e.message);
+  }
+});
+
 // ---------- dispatcher ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -662,6 +870,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err);
+});
+
 process.on('SIGINT', () => {
   saveNow();
   process.exit(0);
@@ -675,6 +890,7 @@ server.listen(PORT, () => {
   if (ai === 'gemini') console.log(`Gemini: ${process.env.GEMINI_MODEL || 'gemini-3.8-flash'}`);
   if (ai === 'openrouter') console.log(`OpenRouter: ${process.env.OPENROUTER_MODEL || 'anthropic/claude-sonnet-4.5'}`);
   ensureMusic();
+  startTelegramBot();
   for (const id of resumeProjectIds) analysisQueue(() => runAnalysis(id), id);
   for (const id of resumeRenderIds) if (db.clips[id]) enqueueRender(db.clips[id]);
 });

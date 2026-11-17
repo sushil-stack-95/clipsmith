@@ -99,6 +99,7 @@ async function openrouter(system, user, maxTokens) {
       model,
       max_tokens: maxTokens,
       temperature: 0.2,
+      response_format: { type: 'json_object' },
       // DeepSeek V4 spends the token budget on hidden reasoning and can return an empty JSON reply.
       ...(model.includes('deepseek') ? { reasoning: { enabled: false } } : {}),
       messages: [

@@ -14,6 +14,10 @@
     <h1>Cliphunt</h1>
     <p class="tagline">Paste a long video. Get short clips ready to post.</p>
     <div id="caps" class="caps" aria-live="polite"></div>
+    <button type="button" id="autopilot-btn" class="tasks-btn autopilot-nav-btn" title="Zero-Touch Autopilot & Telegram Mobile Control">
+      <span class="autopilot-dot">⚡</span>
+      <span>1% Autopilot</span>
+    </button>
     <button type="button" id="tasks-btn" class="tasks-btn" title="View & manage background tasks">
       <span class="tasks-dot"></span>
       <span id="tasks-label">Tasks (0)</span>
@@ -153,9 +157,15 @@
   </dialog>
 
   <!-- YouTube Upload & Schedule Modal -->
-  <dialog id="yt-upload-modal" class="pop">
+  <dialog id="yt-upload-modal" class="pop yt-sched-pop">
     <form method="dialog" class="pop-head">
-      <h3>Upload & Schedule YouTube Short</h3>
+      <div style="display:flex;align-items:center;gap:8px">
+        <svg width="22" height="16" viewBox="0 0 24 17" fill="none" style="vertical-align:middle">
+          <path d="M23.5 2.6a3 3 0 0 0-2.1-2.1C19.5 0 12 0 12 0s-7.5 0-9.4.5A3 3 0 0 0 .5 2.6C0 4.5 0 8.5 0 8.5s0 4 .5 5.9a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.9.5-5.9s0-4-.5-5.9z" fill="#FF0000"/>
+          <polygon points="9.6,12.1 15.8,8.5 9.6,4.9" fill="#FFFFFF"/>
+        </svg>
+        <h3 style="margin:0">Upload & Schedule YouTube Short</h3>
+      </div>
       <button class="ghost" value="close">Close</button>
     </form>
     <div class="pop-body">
@@ -163,19 +173,29 @@
       <div id="yt-channel-badge" class="yt-badge-bar"></div>
 
       <label>Short Title (max 100 characters, auto-adds #Shorts)
-        <input id="ytu-title" maxlength="100">
+        <input id="ytu-title" maxlength="100" placeholder="e.g. Can you remember 3 reels ago? #Shorts">
       </label>
 
-      <label>Description & Tags (auto-filled from AI analysis)
-        <textarea id="ytu-desc" rows="4"></textarea>
-      </label>
+      <!-- Description & AI Generator Header -->
+      <div class="ytu-section-head" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;margin-bottom:4px">
+        <label style="margin:0;font-weight:600">Description & Viral Copy</label>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="ghost ytu-ai-btn" id="ytu-gen-ai" title="Generate viral description and hashtags using OpenRouter AI">
+            <span class="ai-sparkle">✨</span> Generate with AI
+          </button>
+          <button type="button" class="ghost" id="ytu-copy-all" title="Copy title, description & hashtags">
+            📋 Copy
+          </button>
+        </div>
+      </div>
+      <textarea id="ytu-desc" rows="4" placeholder="AI-generated post copy with curiosity hook and #hashtags..."></textarea>
 
-      <label>Hashtags (space or comma separated)
-        <input id="ytu-tags">
+      <label style="margin-top:10px">Hashtags (space or comma separated)
+        <input id="ytu-tags" placeholder="the1percentmindset, shorts, mindset, psychology, viral, focus">
       </label>
 
       <fieldset>
-        <legend>Publishing Schedule</legend>
+        <legend>Publishing Schedule (Select Date & All 3 Peak Slots)</legend>
         <div class="two">
           <label>Visibility / Mode
             <select id="ytu-mode">
@@ -191,20 +211,171 @@
             </label>
           </div>
         </div>
-        <div id="ytu-quick-times" class="inline">
-          <button type="button" class="ghost" data-offset="2">In 2 hours</button>
-          <button type="button" class="ghost" data-preset="tonight">Tonight 8:00 PM</button>
-          <button type="button" class="ghost" data-preset="tomorrow_morning">Tomorrow 10:00 AM</button>
-          <button type="button" class="ghost" data-preset="tomorrow_evening">Tomorrow 6:00 PM</button>
+
+        <div id="ytu-schedule-panels" style="margin-top:12px">
+          <!-- Step 1: Date / Target Day Selector -->
+          <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:var(--ink)">📅 Step 1: Select Target Date</span>
+              <span id="ytu-day-label" style="font-size:11.5px;font-weight:700;color:var(--signal)">Tomorrow (Day 1)</span>
+            </div>
+            <div class="seg ytu-day-pills" id="ytu-day-pills" style="margin-bottom:6px">
+              <button type="button" data-day-offset="1" class="on">Tomorrow (Day 1)</button>
+              <button type="button" data-day-offset="2">Day 2 (+2d)</button>
+              <button type="button" data-day-offset="3">Day 3 (+3d)</button>
+              <button type="button" data-day-offset="0">Today</button>
+              <button type="button" data-day-offset="custom">📅 Custom Date</button>
+            </div>
+            <div id="ytu-custom-date-box" style="display:none;margin-top:8px">
+              <input type="date" id="ytu-custom-date-input" style="padding:6px 10px;border-radius:6px;border:1px solid var(--rule);width:100%">
+            </div>
+          </div>
+
+          <!-- Step 2: All Three Peak Slots for Selected Date -->
+          <div style="margin-bottom:12px">
+            <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px">
+              ⚡ Step 2: Select From All Three Daily Peak Slots
+            </div>
+            <div class="ytu-preset-grid" id="ytu-three-slots">
+              <button type="button" class="ghost ytu-slot-btn" data-slot="us_lunch">
+                <span class="slot-badge dual">🥪 Option 1: US Lunch</span>
+                <span class="slot-main" id="slot-lbl-lunch-us">12:00 PM EST</span>
+                <span class="slot-sub" id="slot-lbl-lunch-ist">🇮🇳 10:30 PM IST</span>
+                <span class="slot-tag">Dual-Market Sweet Spot (US Lunch + IN Night)</span>
+              </button>
+              <button type="button" class="ghost ytu-slot-btn" data-slot="us_evening">
+                <span class="slot-badge">🌆 Option 2: US Evening</span>
+                <span class="slot-main" id="slot-lbl-evening-us">5:30 PM EST</span>
+                <span class="slot-sub" id="slot-lbl-evening-ist">🇮🇳 4:00 AM IST (Next AM)</span>
+                <span class="slot-tag">After-Work Commute & Dinner Window</span>
+              </button>
+              <button type="button" class="ghost ytu-slot-btn active" data-slot="us_prime">
+                <span class="slot-badge high-rpm">🏆 Option 3: US Prime</span>
+                <span class="slot-main" id="slot-lbl-prime-us">8:30 PM EST</span>
+                <span class="slot-sub" id="slot-lbl-prime-ist">🇮🇳 7:00 AM IST (Next AM)</span>
+                <span class="slot-tag">Highest US Audience Retention & RPM 💰</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Secondary Tabs (India Focus / Quick Matrix) -->
+          <div class="seg ytu-tz-seg" id="ytu-tz-tabs" style="margin-bottom:10px">
+            <button type="button" class="on" data-tz-tab="none">⚡ Standard View</button>
+            <button type="button" data-tz-tab="matrix">📅 Next 3 Days Full Matrix</button>
+            <button type="button" data-tz-tab="in">🇮🇳 India Domestic Peaks</button>
+          </div>
+
+          <!-- Full 3 Days Matrix View -->
+          <div id="ytu-tab-matrix" class="ytu-tz-panel" hidden>
+            <div class="matrix-grid" id="ytu-matrix-container" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+
+          <!-- India Peak Buttons Panel -->
+          <div id="ytu-tab-in" class="ytu-tz-panel" hidden>
+            <div class="ytu-preset-grid">
+              <button type="button" class="ghost ytu-slot-btn" data-slot="in_dinner">
+                <span class="slot-badge prime">🌟 India Prime</span>
+                <span class="slot-main">8:30 PM IST</span>
+                <span class="slot-sub">🇺🇸 10:00 AM EST (US Morning)</span>
+                <span class="slot-tag">Peak Evening Viewership in India</span>
+              </button>
+              <button type="button" class="ghost ytu-slot-btn" data-slot="in_morning">
+                <span class="slot-badge">☕ India Morning</span>
+                <span class="slot-main">9:00 AM IST</span>
+                <span class="slot-sub">🇺🇸 10:30 PM EST (Previous Night)</span>
+                <span class="slot-tag">Morning Commute & Mindset</span>
+              </button>
+              <button type="button" class="ghost ytu-slot-btn" data-slot="in_evening">
+                <span class="slot-badge">🌇 India Evening</span>
+                <span class="slot-main">6:00 PM IST</span>
+                <span class="slot-sub">🇺🇸 7:30 AM EST (US Early)</span>
+                <span class="slot-tag">Office Exit & Relax Transit</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Dual-Timezone Live Preview Box -->
+          <div id="ytu-tz-preview" class="ytu-tz-card" style="margin-top:12px">
+            <div class="tz-card-header">
+              <span>🕒 <strong>Scheduled Release Preview</strong></span>
+              <span id="ytu-preview-target" class="tz-target-chip">US Prime Window</span>
+            </div>
+            <div class="tz-grid">
+              <div class="tz-col">
+                <span class="tz-flag">🇮🇳</span>
+                <div>
+                  <div class="tz-label">India Time (IST)</div>
+                  <div class="tz-val" id="ytu-ist-val">--</div>
+                </div>
+              </div>
+              <div class="tz-col">
+                <span class="tz-flag">🇺🇸</span>
+                <div>
+                  <div class="tz-label">US Eastern (EST)</div>
+                  <div class="tz-val" id="ytu-est-val">--</div>
+                </div>
+              </div>
+            </div>
+            <div class="tz-note" id="ytu-tz-note">
+              💡 Predefined schedule: YouTube holds the Short private on their servers and publishes it automatically at this exact second.
+            </div>
+          </div>
         </div>
-        <p class="note">When scheduled, YouTube holds the Short as private and automatically publishes it at the exact predefined time on their cloud servers.</p>
       </fieldset>
 
       <div class="bar" id="ytu-bar" hidden><i style="background:#ff0000"></i></div>
       <div id="ytu-msg" class="note"></div>
 
-      <div class="inline" style="margin-top:16px;justify-content:flex-end">
-        <button type="button" class="primary yt-red" id="ytu-submit">Upload & Schedule Short</button>
+      <div class="inline" style="margin-top:18px;justify-content:flex-end;gap:10px">
+        <button type="button" class="ghost" id="ytu-close-btn">Cancel</button>
+        <button type="button" class="primary yt-red" id="ytu-submit" style="padding:10px 22px;font-weight:700">Upload & Schedule Short</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Batch Multi-Day Scheduling Modal -->
+  <dialog id="batch-sched-modal" class="pop">
+    <form method="dialog" class="pop-head">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:18px">📅</span>
+        <h3 style="margin:0">Batch Schedule Shorts (Next 2–3 Days)</h3>
+      </div>
+      <button class="ghost" value="close">Close</button>
+    </form>
+    <div class="pop-body">
+      <p style="margin:0 0 14px;color:var(--soft);font-size:13.5px">
+        Automatically distribute all rendered clips into the <strong>3 daily peak viral slots</strong> (US Lunch 12 PM, Evening 5:30 PM, and Prime 8:30 PM EST / India IST equivalent) across consecutive days.
+      </p>
+
+      <div class="two" style="margin-bottom:14px">
+        <label>Start Scheduling From
+          <select id="batch-start-day">
+            <option value="1">Tomorrow (Day 1 - Recommended)</option>
+            <option value="2">Day 2 (+2 Days)</option>
+            <option value="3">Day 3 (+3 Days)</option>
+            <option value="0">Today (Next upcoming slot)</option>
+          </select>
+        </label>
+        <div>
+          <label>Target Market & High-RPM Strategy
+            <select id="batch-strategy" disabled>
+              <option value="us">🇺🇸 US Peak Slots (12 PM, 5:30 PM, 8:30 PM EST)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">Preview Schedule Plan:</div>
+      <div id="batch-slots-preview" class="batch-preview-list" style="max-height:240px;overflow-y:auto;border:1px solid var(--rule);border-radius:8px;padding:8px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">
+        <div style="color:var(--soft);font-size:13px;padding:12px;text-align:center">Loading clips and slots…</div>
+      </div>
+
+      <div class="bar" id="batch-sched-bar" hidden style="margin-top:14px"><i style="background:#ff0000"></i></div>
+      <div id="batch-sched-msg" class="note" style="margin-top:8px"></div>
+
+      <div class="inline" style="margin-top:16px;justify-content:flex-end;gap:10px">
+        <button type="button" class="ghost" id="batch-sched-cancel">Cancel</button>
+        <button type="button" class="primary yt-red" id="batch-sched-confirm" style="padding:10px 20px;font-weight:700">🚀 Confirm & Schedule All Shorts</button>
       </div>
     </div>
   </dialog>
@@ -226,7 +397,62 @@
     </div>
   </dialog>
 
+  <!-- Autopilot Hub & Telegram Modal -->
+  <dialog id="autopilot-modal" class="pop tasks-pop">
+    <form method="dialog" class="pop-head">
+      <div>
+        <h3>⚡ The 1% Mindset — Autopilot Hub</h3>
+        <p class="note" style="margin:2px 0 0">Zero-Touch Podcast Curation, AI Virality Scoring &amp; US Peak Scheduling</p>
+      </div>
+      <button class="ghost" value="close">✕</button>
+    </form>
+    <div class="pop-body">
+      <div class="card" style="margin-bottom:16px;background:rgba(212,175,55,0.05);border:1px solid rgba(212,175,55,0.25)">
+        <h4 style="margin:0 0 6px;color:#d4af37">🚀 Launch Zero-Touch Autopilot from URL</h4>
+        <p class="note" style="margin-top:0">Paste any full-length YouTube podcast. The AI automatically downloads, transcribes, clips moments scored &ge; 85, renders 9:16 Shorts with gold viral captions, and schedules them for US peak hours.</p>
+        <label>YouTube Podcast Video Link
+          <input type="url" id="auto-yt-url" placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." style="margin-top:4px">
+        </label>
+        <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between">
+          <label style="margin:0">Minimum Virality Score (AI Dynamic Pick): <strong id="auto-min-score-val">85</strong>/100</label>
+          <input type="range" id="auto-min-score" min="70" max="95" value="85" style="width:160px;cursor:pointer">
+        </div>
+        <button type="button" class="primary" id="auto-launch-btn" style="margin-top:14px;background:#d4af37;color:#000;font-weight:700">⚡ Start Zero-Touch Autopilot</button>
+      </div>
+
+      <fieldset>
+        <legend>📱 Mobile Automation via Telegram Bot</legend>
+        <p class="note" style="margin-top:0">Control your channel 100% from your phone! Share any YouTube video link to your private Telegram bot to trigger the automated curation engine.</p>
+        <div class="two">
+          <label>Telegram Bot Token (from @BotFather)
+            <input type="password" id="auto-tg-token" placeholder="123456789:ABCdefGHI...">
+          </label>
+          <label>Authorized Chat ID (Optional)
+            <input type="text" id="auto-tg-chat" placeholder="Auto-set when you type /start">
+          </label>
+        </div>
+        <div class="inline" style="margin-top:12px">
+          <button type="button" class="ghost" id="auto-tg-save">Save &amp; Connect Bot</button>
+          <span id="auto-tg-status" style="font-size:12.5px;color:var(--soft)">Checking status...</span>
+        </div>
+        <p class="note" style="margin-top:8px">💡 <em>Setup in 1 minute:</em> In Telegram on your phone, open <code>@BotFather</code> ➔ send <code>/newbot</code> ➔ paste the token above ➔ send <code>/start</code> to your new bot!</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>📅 Upcoming US Peak Publishing Schedule</legend>
+        <p class="note" style="margin-top:0">All greenlit clips are automatically queued into high-traffic US browsing windows:</p>
+        <div id="auto-schedule-list" style="margin-top:8px"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>📋 Audit Log: Videos Shared vs Not Shared to YouTube</legend>
+        <div id="auto-history-stats" style="margin-bottom:8px;font-size:12.5px;color:var(--soft)"></div>
+        <div id="auto-history-list" style="max-height:220px;overflow-y:auto"></div>
+      </fieldset>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="/app.js" type="module"></script>
+  <script src="/app.js?v=4" type="module"></script>
 </body>
 </html>

@@ -166,3 +166,94 @@ export async function downloadYouTube(u, dir, opts = {}) {
   if (!f) throw new Error('Download finished but no file was found');
   return f;
 }
+
+/** Downloads auto or manual subtitles in json3 format and converts to Whisper-compatible transcript */
+export async function downloadYouTubeTranscript(u, dir, opts = {}) {
+  const url = validateYouTubeUrl(u);
+  const subFilePrefix = path.join(dir, 'ytsub');
+  const args = [
+    ...getYouTubeDlArgs(),
+    '--no-playlist',
+    '--write-auto-sub',
+    '--write-sub',
+    '--sub-lang', 'en,en-orig,en-US,en-GB',
+    '--sub-format', 'json3',
+    '--skip-download',
+    '-o', `${subFilePrefix}.%(ext)s`,
+    url,
+  ];
+  try {
+    await exec('yt-dlp', args, { ...opts, timeout: 35000 });
+  } catch (e) {
+    console.warn('[youtube] Failed to fetch auto subtitles:', e.message);
+    return null;
+  }
+  const files = fs.readdirSync(dir).filter((f) => f.startsWith('ytsub.') && f.endsWith('.json3'));
+  if (!files.length) return null;
+
+  // Prefer original English or primary English
+  const chosen =
+    files.find((f) => f.includes('en-orig')) ||
+    files.find((f) => f.includes('.en.')) ||
+    files[0];
+  const fullPath = path.join(dir, chosen);
+
+  try {
+    const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    const transcript = parseJson3ToTranscript(raw);
+    for (const f of files) {
+      try {
+        fs.unlinkSync(path.join(dir, f));
+      } catch {}
+    }
+    return transcript;
+  } catch (err) {
+    console.warn('[youtube] Error parsing json3 transcript:', err.message);
+    return null;
+  }
+}
+
+export function parseJson3ToTranscript(raw) {
+  const segments = [];
+  const events = raw?.events || [];
+
+  for (const ev of events) {
+    if (!ev.segs || !ev.segs.length) continue;
+    const startSec = (ev.tStartMs || 0) / 1000;
+    const durSec = (ev.dDurationMs || 0) / 1000;
+    const endSec = startSec + durSec;
+
+    let segText = '';
+    const words = [];
+    let curTime = startSec;
+
+    for (let i = 0; i < ev.segs.length; i++) {
+      const s = ev.segs[i];
+      const wText = (s.utf8 || '').replace(/[\r\n]+/g, ' ').trim();
+      if (!wText) continue;
+
+      const wStart = s.tOffsetMs != null ? startSec + s.tOffsetMs / 1000 : curTime;
+      let nextStart = endSec;
+      if (i + 1 < ev.segs.length && ev.segs[i + 1].tOffsetMs != null) {
+        nextStart = startSec + ev.segs[i + 1].tOffsetMs / 1000;
+      }
+      const wEnd = Math.max(wStart + 0.05, Math.min(endSec, nextStart));
+      curTime = wEnd;
+
+      words.push({ w: wText, s: Number(wStart.toFixed(3)), e: Number(wEnd.toFixed(3)) });
+      segText += (segText ? ' ' : '') + wText;
+    }
+
+    if (words.length && segText) {
+      segments.push({
+        start: Number(startSec.toFixed(3)),
+        end: Number(endSec.toFixed(3)),
+        text: segText,
+        words,
+      });
+    }
+  }
+
+  return { language: 'en', segments };
+}
+

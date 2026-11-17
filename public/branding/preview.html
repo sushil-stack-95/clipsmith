@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The 1% Mindset — Brand Kit & YouTube Assets</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090c13;
+      --card: #121824;
+      --border: rgba(255, 255, 255, 0.1);
+      --gold: #d4af37;
+      --gold-light: #ffd54f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Montserrat', system-ui, sans-serif;
+      padding: 30px 20px 80px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      color: var(--gold-light);
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, #fff 40%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    p.sub {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px;
+      margin-bottom: 40px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .card-specs {
+      font-size: 13px;
+      color: var(--gold-light);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .media-wrap {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .media-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+
+    .logo-showcase {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    @media (max-width: 768px) {
+      .logo-showcase { grid-template-columns: 1fr; }
+    }
+
+    .avatar-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 16px;
+    }
+    .circle-avatar {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid var(--gold);
+      box-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+    }
+    .circle-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+      color: #000;
+      box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(212, 175, 55, 0.5);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .yt-mockup {
+      margin-top: 40px;
+      background: #0f0f0f;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid #272727;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+    }
+    .yt-banner {
+      width: 100%;
+      aspect-ratio: 16 / 4.5;
+      overflow: hidden;
+      position: relative;
+    }
+    .yt-banner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .yt-header-bar {
+      padding: 24px 32px;
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      background: #0f0f0f;
+    }
+    .yt-avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid #000;
+      flex-shrink: 0;
+      margin-top: -55px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+      position: relative;
+      z-index: 2;
+    }
+    .yt-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .yt-meta h2 {
+      font-size: 24px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .yt-meta p {
+      font-size: 13.5px;
+      color: #aaa;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">YOUTUBE BRAND KIT</div>
+      <h1>THE 1% MINDSET</h1>
+      <p class="sub">Ultra-Luxury US/UK Podcast Curation Channel Branding</p>
+    </header>
+
+    <div class="grid">
+      <!-- 1. Banner Section -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">YouTube Channel Banner</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px">Safe for TV, Desktop, Tablet, and Mobile devices</div>
+          </div>
+          <div class="card-specs">2560 x 1440 px</div>
+        </div>
+        <div class="media-wrap">
+          <img src="/branding/the_1_percent_mindset_banner.jpg" alt="The 1% Mindset Banner">
+        </div>
+        <div class="btn-group">
+          <a href="/branding/the_1_percent_mindset_banner.jpg" download="The_1_Percent_Mindset_Banner.jpg" class="btn btn-primary">⬇️ Download JPG Banner</a>
+          <a href="/branding/banner.svg" download="The_1_Percent_Mindset_Banner.svg" class="btn btn-ghost">⬇️ Download SVG Vector</a>
+        </div>
+      </div>
+
+      <!-- 2. Logo Section -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">YouTube Profile Picture / Logo</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px">Authoritative 3D metallic gold medallion with high contrast</div>
+          </div>
+          <div class="card-specs">800 x 800 px (1:1 Square / Circle)</div>
+        </div>
+
+        <div class="logo-showcase">
+          <div class="avatar-preview">
+            <div class="circle-avatar">
+              <img src="/branding/the_1_percent_mindset_logo.jpg" alt="Circular Avatar Mockup">
+            </div>
+            <span style="font-size:12px;color:var(--muted)">YouTube Mobile View</span>
+          </div>
+
+          <div>
+            <div class="media-wrap" style="max-width:320px">
+              <img src="/branding/the_1_percent_mindset_logo.jpg" alt="Square Logo Master">
+            </div>
+            <div class="btn-group">
+              <a href="/branding/the_1_percent_mindset_logo.jpg" download="The_1_Percent_Mindset_Logo.jpg" class="btn btn-primary">⬇️ Download JPG Logo</a>
+              <a href="/branding/logo.svg" download="The_1_Percent_Mindset_Logo.svg" class="btn btn-ghost">⬇️ Download SVG Vector</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. YouTube Studio Live Simulation Mockup -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">How It Appears Live on YouTube Channel Page</div>
+        <div class="card-specs">Live Preview</div>
+      </div>
+
+      <div class="yt-mockup">
+        <div class="yt-banner">
+          <img src="/branding/the_1_percent_mindset_banner.jpg" alt="Live Mockup Banner">
+        </div>
+        <div class="yt-header-bar">
+          <div class="yt-avatar">
+            <img src="/branding/the_1_percent_mindset_logo.jpg" alt="Live Mockup Avatar">
+          </div>
+          <div class="yt-meta">
+            <h2>The 1% Mindset</h2>
+            <p>@The1PercentMindset • 142K subscribers • 185 videos</p>
+            <p style="font-size:12px;color:#888;margin-top:6px">Daily 60-Second Insights From The World's Greatest Minds 🎙️</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
