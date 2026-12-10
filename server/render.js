@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, save, projectDir, dirs } from './store.js';
+import { db, save, projectDir, dirs, getUserLogoPath } from './store.js';
 import { ffrun, exec, grabFrame } from './ffmpeg.js';
 import { buildASS, clipWords } from './captions.js';
 import { cropFraction } from './crop.js';
 import { pythonCmd } from './python.js';
 import { sanitizeSettings } from './settings.js';
+import { getSfxPaths } from './music.js';
 
 export const SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 
@@ -42,12 +43,23 @@ export async function renderClip(clipId, { signal } = {}) {
   try {
 
   const [W, H] = SIZES[clip.aspect] || SIZES['9:16'];
-  const src = path.join(dir, project.source.file);
+  const chunkFile = clip.chunk?.file ? path.join(dir, clip.chunk.file) : null;
+  const chunkStart = Number(clip.chunk?.start) || 0;
+  const chunkEnd = Number(clip.chunk?.end) || 0;
+  const canUseChunk = Boolean(
+    chunkFile &&
+    fs.existsSync(chunkFile) &&
+    clip.segments.every((g) => g.start >= chunkStart - 0.5 && g.end <= chunkEnd + 0.5)
+  );
+  const src = canUseChunk ? chunkFile : path.join(dir, project.source.file);
+  const srcOffset = canUseChunk ? chunkStart : 0;
   // Seek to 1s before the cut, then trim exactly. A seek straight to `start` lands on a keyframe and shifts captions.
   const LEAD = 1;
   const segs = clip.segments.map((g) => {
-    const pre = Math.max(0, g.start - LEAD);
-    return { start: g.start, end: g.end, d: g.end - g.start, pre, fine: g.start - pre };
+    const relStart = Math.max(0, g.start - srcOffset);
+    const relEnd = Math.max(relStart + 0.2, g.end - srcOffset);
+    const pre = Math.max(0, relStart - LEAD);
+    return { start: relStart, end: relEnd, d: relEnd - relStart, pre, fine: relStart - pre };
   });
   const total = segs.reduce((a, g) => a + g.d, 0);
   const hasAudio = project.hasAudio !== false;
@@ -58,7 +70,7 @@ export async function renderClip(clipId, { signal } = {}) {
   const ass = buildASS({
     W, H, words,
     cap: { ...s.captions, enabled: s.captions?.enabled !== false && words.length > 0 },
-    title: { enabled: s.title?.enabled, text: s.title?.text || clip.hook || clip.title, seconds: s.title?.seconds, upper: !!s.title?.upper },
+    title: { enabled: s.title?.enabled, text: s.title?.text || clip.hook || clip.title, seconds: s.title?.seconds, upper: !!s.title?.upper, persistent: !!s.title?.persistent, clipDuration: total },
   });
   fs.writeFileSync(path.join(work, 'captions.ass'), ass);
 
@@ -86,7 +98,9 @@ export async function renderClip(clipId, { signal } = {}) {
   });
   let musicIdx = -1, voiceIdx = -1, logoIdx = -1;
   const musicFile = s.music?.track ? path.join(dirs.music, path.basename(s.music.track)) : null;
+  const musicStart = Math.max(0, num(s.music?.startSec, 0));
   if (musicFile && fs.existsSync(musicFile)) {
+    if (musicStart > 0) args.push('-ss', musicStart.toFixed(2));
     args.push('-stream_loop', '-1', '-i', musicFile);
     musicIdx = n++;
   }
@@ -95,10 +109,21 @@ export async function renderClip(clipId, { signal } = {}) {
     args.push('-i', voiceFile);
     voiceIdx = n++;
   }
-  const logoFile = path.join(dirs.brand, 'logo.png');
-  if (s.logo?.enabled && fs.existsSync(logoFile)) {
+  const proj = db.projects[clip.projectId];
+  const logoFile = getUserLogoPath(proj?.userId);
+  if (s.logo?.enabled && logoFile && fs.existsSync(logoFile)) {
     args.push('-i', logoFile);
     logoIdx = n++;
+  }
+  const sfxPaths = (s.sfx?.drop || s.sfx?.whoosh) ? getSfxPaths() : {};
+  let dropIdx = -1, whooshIdx = -1;
+  if (s.sfx?.drop && sfxPaths.drop && fs.existsSync(sfxPaths.drop)) {
+    args.push('-i', sfxPaths.drop);
+    dropIdx = n++;
+  }
+  if (s.sfx?.whoosh && sfxPaths.whoosh && fs.existsSync(sfxPaths.whoosh)) {
+    args.push('-i', sfxPaths.whoosh);
+    whooshIdx = n++;
   }
 
   // ---- video graph ----
@@ -125,6 +150,20 @@ export async function renderClip(clipId, { signal } = {}) {
     f.push(`[bgd][fg]overlay=(W-w)/2:(H-h)/2[vr]`);
   }
   let v = 'vr';
+  if (s.dynamicZoom === 'slow') {
+    const zw = Math.round(W * 1.2);
+    const zh = Math.round(H * 1.2);
+    const zRate = (0.15 / Math.max(1, total)).toFixed(5);
+    f.push(`[${v}]scale=${zw}:${zh},zoompan=z='min(1.15,1+${zRate}*it)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x${H}:fps=30[vz]`);
+    v = 'vz';
+  } else if (s.dynamicZoom === 'punch') {
+    const pw = Math.round(W * 1.15);
+    const ph = Math.round(H * 1.15);
+    f.push(`[${v}]split=2[pz0][pz1]`);
+    f.push(`[pz1]scale=${pw}:${ph},crop=${W}:${H}:(iw-${W})/2:(ih-${H})/2[pzcut]`);
+    f.push(`[pz0][pzcut]overlay=0:0:enable='gte(mod(t,7),3.5)'[vz]`);
+    v = 'vz';
+  }
   const flt = FILTERS[s.filter] || '';
   if (flt) {
     f.push(`[${v}]${flt}[vf]`);
@@ -136,11 +175,12 @@ export async function renderClip(clipId, { signal } = {}) {
     f.push(`[${v}][lg]overlay=${pos}[vl]`);
     v = 'vl';
   }
-  // camera bubble for "react" recordings
+  // camera bubble for "react" recordings (circular with crisp black border ring)
   if (voiceIdx >= 0 && clip.voice.kind === 'face' && clip.voice.hasVideo) {
     const d = Math.round(W * num(s.bubble?.size, 0.28));
     const r = d / 2;
-    f.push(`[${voiceIdx}:v]scale=-2:${d},crop=${d}:${d},format=yuva420p,geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':a='if(lt(hypot(X-${r},Y-${r}),${r}),255,0)'[fb]`);
+    const br = Math.max(2, r - Math.max(4, Math.round(d * 0.02)));
+    f.push(`[${voiceIdx}:v]scale=-2:${d},crop=${d}:${d},format=yuva420p,geq=lum='if(lt(hypot(X-${r},Y-${r}),${br}),p(X,Y),0)':cb='if(lt(hypot(X-${r},Y-${r}),${br}),p(X,Y),128)':cr='if(lt(hypot(X-${r},Y-${r}),${br}),p(X,Y),128)':a='if(lt(hypot(X-${r},Y-${r}),${r}),255,0)'[fb]`);
     f.push(`[${v}][fb]overlay=(W-w)*${num(s.bubble?.x, 0.88)}:(H-h)*${num(s.bubble?.y, 0.12)}:eof_action=pass[vb]`);
     v = 'vb';
   }
@@ -155,7 +195,11 @@ export async function renderClip(clipId, { signal } = {}) {
   f.push(`[ac]volume=${muteOriginal ? 0 : num(s.originalVolume, 1)}[sp0]`);
   let cur = 'sp0';
   if (voiceIdx >= 0) {
-    f.push(`[${voiceIdx}:a]${fmt},atrim=0:${total.toFixed(3)},apad=whole_dur=${total.toFixed(3)},volume=${num(s.voice?.volume, 1.3)},asplit=2[vo1][vo2]`);
+    // Isolate human vocal frequencies and remove ambient room/fan noise before ducking
+    const cleanChain = s.voice?.cleanVoice !== false
+      ? ',highpass=f=85,lowpass=f=7500,afftdn=nf=-25:tn=1,agate=threshold=0.018:ratio=4:attack=10:release=250,speechnorm=e=6:r=0.0001'
+      : '';
+    f.push(`[${voiceIdx}:a]${fmt},atrim=0:${total.toFixed(3)},apad=whole_dur=${total.toFixed(3)}${cleanChain},volume=${num(s.voice?.volume, 1.3)},asplit=2[vo1][vo2]`);
     f.push(`[${cur}][vo1]sidechaincompress=threshold=0.015:ratio=14:attack=10:release=350[spd]`);
     f.push(`[spd][vo2]amix=inputs=2:normalize=0:duration=longest[sp1]`);
     cur = 'sp1';
@@ -164,7 +208,29 @@ export async function renderClip(clipId, { signal } = {}) {
     f.push(`[${musicIdx}:a]${fmt},atrim=0:${total.toFixed(3)},asetpts=PTS-STARTPTS,volume=${num(s.music.volume, 0.18)},afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(2)}:d=1.5[m]`);
     f.push(`[${cur}]asplit=2[spa][spb]`);
     f.push(`[m][spa]sidechaincompress=threshold=0.02:ratio=10:attack=20:release=400[md]`);
-    f.push(`[spb][md]amix=inputs=2:normalize=0:duration=first[aout]`);
+    f.push(`[spb][md]amix=inputs=2:normalize=0:duration=first[am]`);
+    cur = 'am';
+  }
+  const sfxLabels = [];
+  if (dropIdx >= 0) {
+    f.push(`[${dropIdx}:a]${fmt},atrim=0:${Math.min(3, total).toFixed(3)},asetpts=PTS-STARTPTS,volume=0.22[sfxd]`);
+    sfxLabels.push('[sfxd]');
+  }
+  if (whooshIdx >= 0) {
+    const times = [];
+    for (let t = 3.5; t < total - 1.0 && times.length < 10; t += 4.0) {
+      times.push(Math.round(t * 1000));
+    }
+    if (times.length > 0) {
+      f.push(`[${whooshIdx}:a]${fmt},volume=0.22,asplit=${times.length}${times.map((_, i) => `[whs${i}]`).join('')}`);
+      times.forEach((ms, i) => {
+        f.push(`[whs${i}]adelay=${ms}|${ms}[whd${i}]`);
+        sfxLabels.push(`[whd${i}]`);
+      });
+    }
+  }
+  if (sfxLabels.length > 0) {
+    f.push(`[${cur}]${sfxLabels.join('')}amix=inputs=${1 + sfxLabels.length}:normalize=0:duration=first[aout]`);
   } else {
     f.push(`[${cur}]anull[aout]`);
   }
@@ -200,8 +266,11 @@ export async function renderClip(clipId, { signal } = {}) {
 
   const thumb = path.join(dir, 'clips', `${clip.id}.jpg`);
   await grabFrame(outFile, Math.min(1, total / 2), thumb, 360, { signal }).catch(() => {});
+  const coverThumb = path.join(dir, 'clips', `${clip.id}_cover.jpg`);
+  await grabFrame(outFile, Math.min(1.2, total * 0.25), coverThumb, 1080, { signal }).catch(() => {});
   clip.outputFile = `clips/${outName}`;
   clip.renderedThumb = `clips/${clip.id}.jpg`;
+  clip.coverThumb = fs.existsSync(coverThumb) ? `clips/${clip.id}_cover.jpg` : null;
   clip.renderedAt = Date.now();
   clip.status = 'done';
   clip.progress = 100;

@@ -7,24 +7,130 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <script>
+    (function () {
+      try {
+        var p = localStorage.getItem('cliphunt_theme') || 'system';
+        var eff = p === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+        document.documentElement.dataset.theme = eff === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.themePref = p;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css?v=43">
 </head>
 <body>
   <header class="top">
-    <h1>Cliphunt</h1>
-    <p class="tagline">Paste a long video. Get short clips ready to post.</p>
-    <div id="caps" class="caps" aria-live="polite"></div>
-    <button type="button" id="autopilot-btn" class="tasks-btn autopilot-nav-btn" title="Zero-Touch Autopilot & Telegram Mobile Control">
-      <span class="autopilot-dot">⚡</span>
-      <span>1% Autopilot</span>
-    </button>
-    <button type="button" id="tasks-btn" class="tasks-btn" title="View & manage background tasks">
-      <span class="tasks-dot"></span>
-      <span id="tasks-label">Tasks (0)</span>
-    </button>
+    <div class="top-brand">
+      <h1>Cliphunt</h1>
+      <p class="tagline">Paste a long video. Get short clips ready to post.</p>
+    </div>
+    <div class="top-actions" id="public-nav-actions" hidden>
+      <a href="#landing-sim" class="tasks-btn" title="Interactive Demo" aria-label="Interactive Demo" style="text-decoration:none"><span aria-hidden="true">✨</span><span class="nav-btn-text"> Interactive Demo</span></a>
+      <a href="#landing-pricing" class="tasks-btn" title="Pricing" aria-label="Pricing" style="text-decoration:none"><span aria-hidden="true">💳</span><span class="nav-btn-text"> Pricing</span></a>
+      <button type="button" class="tasks-btn" id="landing-signin-btn" title="Sign In"><span aria-hidden="true">🔐</span><span> Sign In</span></button>
+      <button type="button" class="primary nav-cta-btn" id="landing-signup-btn" title="Start Free (40 Credits)" aria-label="Start Free"><span aria-hidden="true">🚀</span><span class="nav-btn-text"> Start Free</span></button>
+    </div>
+    <div class="top-actions" id="app-nav-actions">
+      <a href="/usage" class="tasks-btn" id="usage-btn" title="Credits Balance, Statistics, Plans &amp; Usage" style="text-decoration:none;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:700">
+        <span id="usage-btn-icon">⚡</span>
+        <span id="usage-balance-lbl">-- cr</span>
+      </a>
+      <a href="/admin" class="tasks-btn" id="admin-panel-btn" hidden title="Admin RBAC Panel" style="text-decoration:none;background:#f5f3ff;border-color:#c4b5fd;color:#5b21b6;font-weight:700">
+        <span>🛡️</span>
+        <span>Admin</span>
+      </a>
+      <button type="button" id="tasks-btn" class="tasks-btn" title="View &amp; manage background tasks">
+        <span class="tasks-dot"></span>
+        <span id="tasks-label">Tasks (0)</span>
+      </button>
+      <div class="nav-more-wrap" id="nav-more-wrap">
+        <button type="button" id="nav-more-btn" class="tasks-btn" aria-expanded="false" aria-haspopup="true">
+          <span>☰</span>
+          <span>Menu</span>
+        </button>
+        <div class="nav-more-menu" id="nav-more-menu" hidden>
+          <a href="/library" class="nav-more-item" id="library-nav-btn">🎬 Clips Library</a>
+          <a href="/posts" class="nav-more-item" id="posts-nav-btn">📤 Posts &amp; Accounts</a>
+          <button type="button" class="nav-more-item chip yt-disconnected" id="yt-status-chip" style="border-radius:8px;width:100%;justify-content:flex-start">YouTube: Connect</button>
+          <a href="/feedback" class="nav-more-item" id="feedback-nav-btn">💬 Feedback</a>
+          <a href="/help" class="nav-more-item" id="help-nav-btn">❓ Help &amp; Guide</a>
+          <button type="button" class="nav-more-item" id="settings-btn">⚙️ Settings</button>
+        </div>
+      </div>
+      <button type="button" id="auth-logout-btn" class="tasks-btn" title="Profile &amp; Settings" hidden>
+        <span>👤</span>
+        <span id="auth-user-label">Account</span>
+      </button>
+    </div>
   </header>
 
-  <div class="layout">
+  <!-- Public Interactive Home / Landing Page (No Login Required) -->
+  <section id="landing-view" class="landing-wrap" hidden>
+    <div class="landing-hero">
+      <div>
+        <span class="landing-pill">⚡ 1-Click AI Podcast &amp; YouTube Shorts Studio</span>
+        <h2 class="landing-h1">Turn 1-Hour Videos Into Viral Shorts — With Auto Captions, Logo &amp; Scheduling.</h2>
+        <p class="landing-sub">
+          Extract only high-retention HD clips, burn animated Hindi/English captions, add your channel logo &amp; custom 9:16 thumbnail, and schedule straight to India/US Prime-Time.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="primary" id="hero-get-started-btn" style="margin:0;padding:12px 22px;font-size:15px">🚀 Create Free Account (40 Credits)</button>
+          <button type="button" class="ghost" id="hero-trial-btn" style="padding:11px 18px;font-size:14px">🎟️ ₹39 Trial Week (WELCOME80)</button>
+        </div>
+        <p class="note" style="margin-top:10px">No credit card needed to sign up · Unused paid credits roll over forever.</p>
+      </div>
+
+      <!-- Interactive Live 9:16 Short Simulator -->
+      <div class="sim-card" id="landing-sim">
+        <div class="sim-phone" id="sim-phone">
+          <div class="sim-hook" id="sim-hook">WHY 99% STAY BROKE</div>
+          <div class="sim-speaker" id="sim-speaker">🎙️</div>
+          <div class="sim-cap" id="sim-cap"><span style="color:#ffd23f">COMPOUND</span> HABITS WIN</div>
+        </div>
+        <div class="sim-controls">
+          <div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Interactive Studio Demo</div>
+          <button type="button" class="sim-btn on" data-sim="gold">🏆 Gold Hormozi Captions</button>
+          <button type="button" class="sim-btn" data-sim="neon">⚡ Cyber Neon Highlight</button>
+          <button type="button" class="sim-btn" data-sim="hindi">🇮🇳 Hinglish / Hindi Style</button>
+          <button type="button" class="sim-btn" data-sim="zoom">🔍 Dynamic Zoom 100%→115%</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Credit & Cost Calculator -->
+    <div class="calc-card">
+      <div>
+        <h3 style="margin:0 0 6px;font-size:18px">🧮 Live Credit Usage Calculator</h3>
+        <p class="note" style="margin:0 0 14px">Transparent metering: <strong>1 credit / source min</strong> + <strong>0.25 credits / exported Short second</strong>. Previews &amp; style edits are always free.</p>
+        <label style="margin:0 0 10px">Video Length: <strong id="calc-mins-val">60</strong> mins
+          <input type="range" id="calc-mins" min="10" max="120" step="5" value="60">
+        </label>
+        <label style="margin:0">Shorts Exported (45s avg): <strong id="calc-clips-val">5</strong> Shorts
+          <input type="range" id="calc-clips" min="1" max="15" step="1" value="5">
+        </label>
+      </div>
+      <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:12px;padding:16px">
+        <div style="font-size:12px;color:var(--soft);font-weight:700;text-transform:uppercase">Estimated Credits Needed</div>
+        <div style="font-size:30px;font-weight:800;color:var(--ink);margin:4px 0" id="calc-total-cr">116 Credits</div>
+        <div style="font-size:13px;color:#15803d;font-weight:600" id="calc-summary">60 cr analysis + 56 cr rendering · Fits inside ₹39 WELCOME80 Trial (300 cr)!</div>
+      </div>
+    </div>
+
+    <!-- Dynamic Public Pricing Showcase -->
+    <div id="landing-pricing">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <h3 style="margin:0 0 4px;font-size:22px">💳 Simple Rollover Credits &amp; Plans</h3>
+          <p class="note" style="margin:0">Unused credits carry over forever. Unlock ₹199 / ₹399 Data Top-Ups while any plan is active.</p>
+        </div>
+        <span class="coupon-chip" id="landing-coupon-cta">🎟️ Use WELCOME80 for ₹39 1st Week</span>
+      </div>
+      <div class="plans-grid" id="landing-plans-grid"></div>
+    </div>
+  </section>
+
+  <div class="layout" id="workspace-layout" hidden>
     <aside class="side">
       <form id="new" class="card" autocomplete="off">
         <h2>New project</h2>
@@ -48,6 +154,7 @@
           <p class="note" id="yt-cookie-note" style="margin-top:6px;font-size:11px;line-height:1.4">
             💡 If YouTube blocks this video with <em>"confirm you're not a bot"</em>, use the <strong>Upload</strong> tab to upload directly, or click <strong>Cookies Setup</strong>.
           </p>
+          <label class="check" style="margin-top:8px;font-size:12.5px"><input type="checkbox" id="skip-intro-chapter" checked> Skip Intro chapter &amp; clip by chapter topics</label>
         </div>
         <label>Project name <input id="ptitle" placeholder="Optional"></label>
         <div class="row">
@@ -64,7 +171,11 @@
         <button class="primary" id="go" type="submit">Find clips</button>
       </form>
       <div class="card">
-        <h2>Projects</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2 style="margin:0">Projects</h2>
+          <span id="project-count-badge" class="chip" style="font-size:11px">0</span>
+        </div>
+        <input type="text" id="project-search" placeholder="🔍 Search projects / creators..." style="padding:6px 10px;font-size:12px;border-radius:6px;border:1px solid var(--rule);margin-bottom:10px;width:100%">
         <ul id="plist" class="plist"></ul>
       </div>
     </aside>
@@ -72,40 +183,595 @@
     <main id="main" class="main"></main>
   </div>
 
+  <!-- Dedicated Full-Page RBAC Admin Management Panel (/admin) -->
+  <section id="admin-page-view" class="admin-page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <h2 style="margin:0;font-size:24px;display:flex;align-items:center;gap:8px">🛡️ Cliphunt RBAC Admin Panel</h2>
+        <p class="note" style="margin:4px 0 0">Manage users, rollover credits, active plans, coupons &amp; administrator accounts.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="ghost" id="adm-refresh-btn" style="padding:7px 12px;font-size:12.5px">🔄 Refresh</button>
+        <button type="button" class="primary" id="adm-back-studio-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back to Studio</button>
+      </div>
+    </div>
+
+    <div class="admin-page-card">
+      <div class="admin-stats-grid" id="adm-stats-grid"></div>
+
+      <div class="seg" id="adm-tabs" style="margin-bottom:16px">
+        <button type="button" data-admtab="users" class="on">👥 Users &amp; Credits</button>
+        <button type="button" data-admtab="plans">📦 Plans &amp; Top-Ups</button>
+        <button type="button" data-admtab="coupons">🎟️ Coupons</button>
+        <button type="button" data-admtab="admins">🛡️ Create Admin</button>
+        <button type="button" data-admtab="feedback">💬 Feedback</button>
+      </div>
+
+      <!-- Tab 1: Users, Credits & Status -->
+      <div id="adm-pane-users">
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+          <input type="text" id="adm-user-search" placeholder="🔍 Search user by name or email..." style="flex:1;min-width:200px;padding:7px 10px;margin:0">
+        </div>
+        <div style="overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:#fff">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role / Status</th>
+                <th>Credits</th>
+                <th>Active Plan</th>
+                <th>Usage</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Main Plans & Top-Ups Setup -->
+      <div id="adm-pane-plans" hidden>
+        <div id="adm-plans-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:16px"></div>
+        <form id="adm-plan-form" class="yt-box" style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <strong style="font-size:13.5px">Add / Update Plan or Top-Up</strong>
+          <div class="two">
+            <label style="margin:0">Type
+              <select id="adm-p-kind">
+                <option value="plan">Subscription Plan</option>
+                <option value="topup">Data Top-Up Pack</option>
+              </select>
+            </label>
+            <label style="margin:0">ID Slug <input id="adm-p-id" placeholder="e.g. weekly, monthly, topup_600" required></label>
+          </div>
+          <div class="two">
+            <label style="margin:0">Display Name <input id="adm-p-name" placeholder="Creator Monthly" required></label>
+            <label style="margin:0">Price (₹ INR) <input type="number" id="adm-p-price" min="1" required></label>
+          </div>
+          <div class="two">
+            <label style="margin:0">Credits <input type="number" id="adm-p-credits" min="1" required></label>
+            <label style="margin:0">Duration Days (for Plan) <input type="number" id="adm-p-days" min="1" value="30"></label>
+          </div>
+          <div class="two">
+            <label style="margin:0">Badge / Note <input id="adm-p-badge" placeholder="Most Popular / Rate Note"></label>
+            <label class="check" style="margin-top:22px"><input type="checkbox" id="adm-p-active" checked> Active (Visible to users)</label>
+          </div>
+          <button type="submit" class="primary" style="align-self:flex-start;margin:4px 0 0;padding:8px 16px">Save Plan / Top-Up</button>
+        </form>
+      </div>
+
+      <!-- Tab 3: Coupons Setup -->
+      <div id="adm-pane-coupons" hidden>
+        <div id="adm-coupons-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:16px"></div>
+        <form id="adm-coupon-form" class="yt-box" style="margin:0;display:flex;flex-direction:column;gap:8px">
+          <strong style="font-size:13.5px">Add / Update Coupon</strong>
+          <div class="two">
+            <label style="margin:0">Coupon Code <input id="adm-c-code" placeholder="WELCOME80" style="text-transform:uppercase" required></label>
+            <label style="margin:0">Discount % <input type="number" id="adm-c-pct" min="0" max="95" value="20"></label>
+          </div>
+          <div class="two">
+            <label style="margin:0">Fixed ₹ Override (0 = use %) <input type="number" id="adm-c-fixed" min="0" value="0"></label>
+            <label style="margin:0">Allowed Plan IDs (comma) <input id="adm-c-plans" value="weekly,monthly,pro,yearly"></label>
+          </div>
+          <div class="two">
+            <label style="margin:0">Label <input id="adm-c-label" placeholder="80% OFF First Week"></label>
+            <div style="display:flex;gap:14px;align-items:center;margin-top:18px">
+              <label class="check" style="margin:0"><input type="checkbox" id="adm-c-once"> 1x per user</label>
+              <label class="check" style="margin:0"><input type="checkbox" id="adm-c-active" checked> Active</label>
+            </div>
+          </div>
+          <button type="submit" class="primary" style="align-self:flex-start;margin:4px 0 0;padding:8px 16px">Save Coupon</button>
+        </form>
+      </div>
+
+      <!-- Tab 4: Create Separate Admin -->
+      <div id="adm-pane-admins" hidden>
+        <form id="adm-create-admin-form" class="yt-box" style="margin:0 0 14px;display:flex;flex-direction:column;gap:8px">
+          <strong style="font-size:13.5px">➕ Create New Administrator Account</strong>
+          <p class="note" style="margin:0">End-user signup only creates standard users. Admins must be created here by an existing Admin.</p>
+          <div class="two">
+            <label style="margin:0">Admin Name <input id="adm-new-name" required minlength="2" placeholder="Ops Admin"></label>
+            <label style="margin:0">Admin Email <input type="email" id="adm-new-email" required placeholder="admin2@example.com"></label>
+          </div>
+          <label style="margin:0">Password (min 6 chars) <input type="password" id="adm-new-pass" required minlength="6" placeholder="Strong password..."></label>
+          <button type="submit" class="primary" style="align-self:flex-start;margin:4px 0 0;padding:8px 16px">Create Admin Account</button>
+        </form>
+        <div id="adm-admins-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- Tab 5: User Feedback & Suggestions -->
+      <div id="adm-pane-feedback" hidden>
+        <div id="adm-feedback-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated All-Clips Library Page (/library) -->
+  <section id="library-page-view" class="page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <h2 style="margin:0;font-size:24px">🎬 Clips Library</h2>
+        <p class="note" style="margin:4px 0 0">All your generated &amp; rendered Shorts across every project in one searchable gallery.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="ghost" id="lib-refresh-btn" style="padding:7px 12px;font-size:12.5px">🔄 Refresh</button>
+        <button type="button" class="primary" id="lib-back-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back to Studio</button>
+      </div>
+    </div>
+    <div class="admin-page-card">
+      <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px">
+        <input type="text" id="lib-search" placeholder="🔍 Search clips by title or project..." style="flex:1;min-width:200px;padding:7px 10px;margin:0">
+        <div class="seg" id="lib-filter-tabs" style="margin:0">
+          <button type="button" data-lfilter="all" class="on">All</button>
+          <button type="button" data-lfilter="ready">Rendered</button>
+          <button type="button" data-lfilter="scheduled">Posted / Scheduled</button>
+        </div>
+      </div>
+      <div class="grid" id="library-grid"></div>
+    </div>
+  </section>
+
+  <!-- Dedicated Posts & Social Accounts Page (/posts) -->
+  <section id="posts-page-view" class="page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <h2 style="margin:0;font-size:24px">📤 Posts &amp; Connected Accounts</h2>
+        <p class="note" style="margin:4px 0 0">Manage scheduled YouTube Shorts and social publishing channels.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="ghost" id="posts-refresh-btn" style="padding:7px 12px;font-size:12.5px">🔄 Refresh</button>
+        <button type="button" class="primary" id="posts-back-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back to Studio</button>
+      </div>
+    </div>
+    <div class="admin-page-card">
+      <div class="seg" id="posts-tabs" style="margin-bottom:16px;max-width:340px">
+        <button type="button" data-ptab="posts" class="on">📅 Scheduled &amp; Posted</button>
+        <button type="button" data-ptab="accounts">🔗 Accounts</button>
+      </div>
+      <div id="posts-pane-posts">
+        <div id="posts-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+      <div id="posts-pane-accounts" hidden>
+        <div style="display:flex;flex-direction:column;gap:10px" id="posts-accounts-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Full-Page Usage, Credit Statistics & Billing (/usage & /studio/usage) -->
+  <section id="usage-page-view" class="page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0;font-size:24px">⚡ Usage &amp; Credit Statistics</h2>
+          <span class="status-pill active" style="font-size:11.5px">₹ INR</span>
+        </div>
+        <p class="note" style="margin:4px 0 0">Your rollover balance, plan status, and itemized statistics for every credit used.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="ghost" id="usage-refresh-btn" style="padding:7px 12px;font-size:12.5px">🔄 Refresh</button>
+        <button type="button" class="primary" id="usage-back-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back to Studio</button>
+      </div>
+    </div>
+
+    <div class="usage-wallet-card">
+      <div>
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:700">Available Rollover Balance (Never Expires)</div>
+        <div style="font-size:32px;font-weight:800;margin-top:4px" id="usage-wallet-balance">-- Credits</div>
+        <div style="font-size:13px;color:#cbd5e1;margin-top:4px" id="usage-wallet-plan">Plan: Checking…</div>
+      </div>
+      <div style="text-align:right;font-size:12.5px;color:#cbd5e1">
+        <div id="usage-wallet-totals">Purchased: -- · Spent: --</div>
+        <div id="usage-razorpay-badge" style="margin-top:8px;display:inline-block;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,0.12);font-weight:700">Razorpay UPI / Cards Ready</div>
+      </div>
+    </div>
+
+    <div id="usage-low-banner" class="err" hidden style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <span><strong>⚠️ Low Credits:</strong> Top up with ₹199 / ₹399 Data Booster Packs (if on an active plan) or pick a plan below so jobs never pause.</span>
+      <a href="#usage-plans-anchor" class="primary" style="margin:0;padding:6px 12px;font-size:12px">⚡ Get Credits</a>
+    </div>
+
+    <!-- Per-Credit Usage Statistics Grid -->
+    <div class="admin-page-card" style="margin-bottom:18px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <h3 style="margin:0;font-size:16px">📊 Credit Consumption Breakdown</h3>
+        <div class="usage-rate-bar" style="margin:0">
+          <span class="usage-rate-pill"><strong>Analysis:</strong> 1 cr / min</span>
+          <span class="usage-rate-pill"><strong>Export Render:</strong> 0.25 cr / sec</span>
+          <span class="usage-rate-pill" style="background:#dcfce7;border-color:#86efac;color:#166534"><strong>Free:</strong> Previews &amp; Edits</span>
+        </div>
+      </div>
+      <div class="admin-stats-grid" id="usage-stats-grid"></div>
+      <div id="usage-split-wrap" style="margin-top:10px"></div>
+    </div>
+
+    <!-- Itemized Usage History Table -->
+    <div class="admin-page-card" style="margin-bottom:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;font-size:16px">🧾 Itemized Usage History</h3>
+          <p class="note" style="margin:2px 0 0">Every video analysis, Short export, plan purchase, top-up, and refund recorded in real time.</p>
+        </div>
+        <div class="seg" id="usage-filter-tabs" style="margin:0">
+          <button type="button" data-ufilter="all" class="on">All</button>
+          <button type="button" data-ufilter="render">Clip Rendering</button>
+          <button type="button" data-ufilter="analysis">Video Analysis</button>
+          <button type="button" data-ufilter="credit">Purchases &amp; Bonus</button>
+          <button type="button" data-ufilter="refund">Refunds</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:#fff">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Duration</th>
+              <th>Credits</th>
+              <th>Details</th>
+              <th>Video / Source</th>
+              <th>Balance After</th>
+            </tr>
+          </thead>
+          <tbody id="usage-ledger-tbody">
+            <tr><td colspan="7" style="color:var(--soft);padding:14px">Loading credit history…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Coupons, Subscription Plans & Top-Ups -->
+    <div class="admin-page-card" id="usage-plans-anchor">
+      <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:16px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:700">🎟️ Have a Coupon?</span>
+            <button type="button" class="coupon-chip" data-apply-coupon="WELCOME80">WELCOME80 (₹39 1st Week · 80% OFF)</button>
+            <button type="button" class="coupon-chip" data-apply-coupon="CLIP20">CLIP20 (20% OFF)</button>
+            <button type="button" class="coupon-chip" data-apply-coupon="YEAR15">YEAR15 (15% OFF Yearly)</button>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="text" id="usage-coupon-input" placeholder="Enter coupon..." style="padding:5px 10px;font-size:12.5px;width:140px;margin:0;text-transform:uppercase">
+            <button type="button" class="ghost" id="usage-coupon-apply" style="padding:5px 10px;font-size:12px">Apply</button>
+          </div>
+        </div>
+        <div id="usage-coupon-status" class="note" style="margin:6px 0 0"></div>
+      </div>
+
+      <h4 style="margin:0 0 10px;font-size:15px">📦 Subscription Plans (Credits Roll Over Forever)</h4>
+      <div class="plans-grid" id="billing-plans-grid"></div>
+
+      <h4 style="margin:14px 0 10px;font-size:15px">🚀 Data-Style Credit Top-Ups <span style="font-size:12px;font-weight:500;color:var(--soft)">(Extra value · Active Plan required)</span></h4>
+      <div class="topups-grid" id="billing-topups-grid"></div>
+    </div>
+  </section>
+
+  <!-- Dedicated Feedback & Feature Suggestions Page (/feedback) -->
+  <section id="feedback-page-view" class="page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <h2 style="margin:0;font-size:24px">💬 Feedback &amp; Suggestions</h2>
+        <p class="note" style="margin:4px 0 0">Share bug reports, UI ideas, or new platform requests directly with the Cliphunt team.</p>
+      </div>
+      <button type="button" class="primary" id="fb-back-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back</button>
+    </div>
+
+    <div class="two" style="align-items:start;gap:18px">
+      <form id="feedback-form" class="admin-page-card" style="display:flex;flex-direction:column;gap:12px">
+        <strong style="font-size:16px">✨ Submit Feedback or Idea</strong>
+        <div class="two" id="fb-guest-fields">
+          <label style="margin:0">Your Name <input id="fb-name" placeholder="Creator name"></label>
+          <label style="margin:0">Email (optional) <input type="email" id="fb-email" placeholder="you@example.com"></label>
+        </div>
+        <div class="two">
+          <label style="margin:0">Category
+            <select id="fb-category">
+              <option value="feature">💡 Feature Suggestion</option>
+              <option value="ux">🎨 UI / Studio Improvement</option>
+              <option value="bug">🐞 Bug / Error Report</option>
+              <option value="billing">💳 Credits / Billing Question</option>
+              <option value="other">💬 General Feedback</option>
+            </select>
+          </label>
+          <label style="margin:0">Experience Rating
+            <select id="fb-rating">
+              <option value="5">⭐⭐⭐⭐⭐ (5/5 Awesome)</option>
+              <option value="4">⭐⭐⭐⭐ (4/5 Good)</option>
+              <option value="3">⭐⭐⭐ (3/5 Okay)</option>
+              <option value="2">⭐⭐ (2/5 Needs Work)</option>
+              <option value="1">⭐ (1/5 Broken)</option>
+            </select>
+          </label>
+        </div>
+        <label style="margin:0">Short Title <input id="fb-subject" placeholder="e.g. Add Instagram Reels auto-post or Hinglish font..." required></label>
+        <label style="margin:0">Details <textarea id="fb-message" rows="4" placeholder="Tell us what happened, what video you tried, or what feature would save you time..." required minlength="5"></textarea></label>
+        <button type="submit" id="fb-submit-btn" class="primary" style="margin:0;align-self:flex-start;padding:9px 18px">Send Feedback</button>
+      </form>
+
+      <div class="admin-page-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <strong style="font-size:16px">📋 Your Submitted Feedback</strong>
+          <button type="button" class="ghost" id="fb-refresh-btn" style="padding:4px 10px;font-size:12px">🔄 Refresh</button>
+        </div>
+        <p class="note" style="margin:0 0 12px">Track whether the Admin team marked your request as Reviewed, Planned, or Resolved.</p>
+        <div id="fb-mine-list" style="display:flex;flex-direction:column;gap:8px">
+          <div class="note">Sign in to view your personal feedback ticket status.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Help Center & Creator Guide Page (/help) -->
+  <section id="help-page-view" class="page-wrap" hidden>
+    <div class="admin-page-head">
+      <div>
+        <h2 style="margin:0;font-size:24px">❓ Cliphunt Help Center &amp; Guide</h2>
+        <p class="note" style="margin:4px 0 0">Everything you need to turn long podcasts &amp; YouTube videos into viral Shorts effortlessly.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="ghost" id="help-open-feedback-btn" style="padding:7px 12px;font-size:12.5px">💬 Send Feedback</button>
+        <button type="button" class="primary" id="help-back-btn" style="margin:0;padding:7px 14px;font-size:12.5px">← Back</button>
+      </div>
+    </div>
+
+    <div class="help-grid">
+      <div class="admin-page-card">
+        <h3 style="margin:0 0 8px;font-size:16px">⚡ Transparent Credits &amp; Rollover Rules</h3>
+        <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--soft);line-height:1.65">
+          <li><strong>AI Analysis:</strong> <code>1 credit / source minute</code> (1 hour video = 60 cr).</li>
+          <li><strong>Short Export:</strong> <code>0.25 credits / exported second</code> (45s Short ≈ 11 cr).</li>
+          <li><strong>Always Free (0 cr):</strong> Interactive previews, caption edits, font/color changes, re-crops &amp; retries.</li>
+          <li><strong>Rollover Guarantee:</strong> Purchased credits <strong>never expire</strong>. Active plan days are only needed to unlock ₹199 / ₹399 Data Booster Top-Ups.</li>
+        </ul>
+      </div>
+
+      <div class="admin-page-card">
+        <h3 style="margin:0 0 8px;font-size:16px">🚀 2-Stage Smart YouTube Pipeline</h3>
+        <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--soft);line-height:1.65">
+          <li><strong>Fast-Path (Subtitles Present):</strong> Cliphunt analyzes YouTube captions with 0 MB full-video download.</li>
+          <li><strong>Audio-Only Whisper:</strong> If subtitles are missing, only audio is transcribed via Groq <code>whisper-large-v3-turbo</code>.</li>
+          <li><strong>HD Clip Extraction:</strong> Only the winning AI-selected moments are downloaded in 720p HD, cutting wait times &amp; disk usage by 85–95%.</li>
+        </ul>
+      </div>
+
+      <div class="admin-page-card">
+        <h3 style="margin:0 0 8px;font-size:16px">📺 YouTube Upload &amp; Bot-Check Cookies</h3>
+        <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--soft);line-height:1.65">
+          <li><strong>1-Click Scheduling:</strong> Connect YouTube in the header to publish directly or auto-pick India/US Prime-Time slots.</li>
+          <li><strong>If YouTube asks "Sign in to confirm you're not a bot":</strong> Open <strong>⚙️ Settings → YouTube Cookies</strong> and upload your browser's Netscape <code>cookies.txt</code> privately for your account.</li>
+          <li><strong>Instagram / Reels Posting:</strong> Use the QR Transfer button on any rendered Short to send the MP4 straight to your phone!</li>
+        </ul>
+      </div>
+
+      <div class="admin-page-card">
+        <h3 style="margin:0 0 8px;font-size:16px">🎨 Studio Tips for Maximum Retention</h3>
+        <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--soft);line-height:1.65">
+          <li><strong>Hinglish / Hindi Creators:</strong> Pick <em>Highlight</em> or <em>Karaoke</em> captions with our Bold Yellow/Emerald accents; AI proofreads Hinglish transcripts automatically.</li>
+          <li><strong>Smart Face Framing:</strong> Select <code>Smart</code> background framing so dual-host podcasts stay centered vertically.</li>
+          <li><strong>24h Disk Auto-Clean:</strong> Heavy temporary source files are auto-cleaned after 24 hours; your exported Shorts MP4s stay safe.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section id="editor" class="editor" hidden aria-label="Clip editor"></section>
+
+  <!-- Workspace Settings Modal -->
+  <dialog id="settings-modal" class="pop">
+    <form method="dialog" class="pop-head">
+      <h3>⚙️ Workspace Settings</h3>
+      <button class="ghost" value="close">Close</button>
+    </form>
+    <div class="pop-body">
+      <div id="settings-account-box" class="yt-box" style="margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:12px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.03em">Profile &amp; Security</div>
+            <div id="settings-user-info" style="font-size:14.5px;font-weight:700;color:var(--ink);margin-top:2px">Workspace User</div>
+            <div id="settings-user-meta" style="font-size:12px;color:var(--soft);margin-top:2px"></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="ghost" id="settings-pw-toggle-btn" style="padding:6px 12px;font-size:12px" hidden>🔐 Update Password</button>
+            <button type="button" class="ghost danger" id="settings-logout-btn" hidden>Sign Out</button>
+          </div>
+        </div>
+        <div id="profile-password-box" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)">
+          <div id="pw-admin-note" class="note" hidden style="margin-bottom:8px">Workspace Admin password is managed via server <code>.env</code> (<code>APP_PASSWORD</code>).</div>
+          <form id="pw-update-form" style="display:flex;flex-direction:column;gap:8px">
+            <label id="pw-current-wrap" style="margin:0">Current Password
+              <input type="password" id="pw-current" autocomplete="current-password" placeholder="Enter current password">
+            </label>
+            <div class="two">
+              <label style="margin:0">New Password
+                <input type="password" id="pw-new" autocomplete="new-password" minlength="6" placeholder="Min 6 characters" required>
+              </label>
+              <label style="margin:0">Confirm New Password
+                <input type="password" id="pw-confirm" autocomplete="new-password" minlength="6" placeholder="Re-enter password" required>
+              </label>
+            </div>
+            <div id="pw-msg" class="note" style="margin:0"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px">
+              <button type="button" class="ghost" id="pw-cancel-btn">Cancel</button>
+              <button type="submit" class="primary" id="pw-save-btn" style="margin:0;padding:7px 14px;font-size:12.5px">Save New Password</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="settings-theme-box" class="yt-box" style="margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <strong style="font-size:13.5px">🎨 Appearance Theme</strong>
+            <div class="note" style="margin:2px 0 0">Saved per user account across sessions.</div>
+          </div>
+          <div class="seg" id="settings-theme-seg" style="min-width:210px">
+            <button type="button" data-theme-val="system">💻 Auto</button>
+            <button type="button" data-theme-val="light">☀️ Light</button>
+            <button type="button" data-theme-val="dark">🌙 Dark</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-logo-box" class="yt-box" style="margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img id="settings-logo-preview" src="" alt="Channel Logo" hidden style="width:46px;height:46px;object-fit:contain;border-radius:8px;border:1px solid var(--rule);background:#0f172a;padding:4px">
+            <div id="settings-logo-empty" style="width:46px;height:46px;border-radius:8px;border:1px dashed var(--rule);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--soft)">🏷️</div>
+            <div>
+              <div style="font-size:12px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.03em">Channel Logo Watermark</div>
+              <div id="settings-logo-status" style="font-size:13px;font-weight:600;color:var(--ink);margin-top:2px">No logo uploaded yet</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label class="primary" style="margin:0;padding:7px 12px;font-size:12px;cursor:pointer">
+              ⬆ Upload / Update Logo
+              <input type="file" id="settings-logo-input" accept="image/png,image/jpeg,image/webp" hidden>
+            </label>
+            <button type="button" class="ghost danger" id="settings-logo-remove" hidden style="padding:6px 10px;font-size:12px">Remove</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--rule);display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <label class="check" style="margin:0;font-size:12.5px">
+            <input type="checkbox" id="settings-auto-logo"> Auto-apply logo watermark on new Shorts
+          </label>
+          <div style="display:flex;gap:8px;align-items:center;font-size:12px">
+            <label style="margin:0;display:flex;align-items:center;gap:4px">Corner
+              <select id="settings-logo-pos" style="padding:4px 8px;font-size:12px">
+                <option value="tr">Top Right</option>
+                <option value="tl">Top Left</option>
+                <option value="br">Bottom Right</option>
+                <option value="bl">Bottom Left</option>
+              </select>
+            </label>
+            <label style="margin:0;display:flex;align-items:center;gap:4px">Size
+              <select id="settings-logo-size" style="padding:4px 8px;font-size:12px">
+                <option value="0.1">Small (10%)</option>
+                <option value="0.14" selected>Medium (14%)</option>
+                <option value="0.2">Large (20%)</option>
+                <option value="0.26">XL (26%)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <fieldset style="margin-top:0;border-top:0;padding-top:0">
+        <legend>Channel, Automation &amp; Storage</legend>
+        <div class="settings-grid">
+          <button type="button" class="settings-tile" id="settings-open-yt">
+            <strong>📺 YouTube Channel &amp; API</strong>
+            <span>Connect creator channel, manage quota &amp; OAuth</span>
+          </button>
+          <button type="button" class="settings-tile autopilot" id="autopilot-btn">
+            <strong>⚡ 1% Autopilot</strong>
+            <span>Auto-publish schedule &amp; Telegram bot control</span>
+          </button>
+          <button type="button" class="settings-tile" id="storage-btn">
+            <strong>💾 System Storage</strong>
+            <span id="storage-label">Disk: Checking…</span>
+          </button>
+          <button type="button" class="settings-tile" id="settings-open-cookies">
+            <strong>🍪 YouTube Link Cookies</strong>
+            <span>Cookies setup for downloading YouTube URLs</span>
+          </button>
+          <button type="button" class="settings-tile" id="settings-open-music">
+            <strong>🎵 Direct Music Library</strong>
+            <span>Browse, preview, upload custom MP3/M4A/WAV tracks</span>
+          </button>
+          <button type="button" class="settings-tile" id="settings-open-usage">
+            <strong>⚡ Usage, Credits &amp; Plans</strong>
+            <span>Credit history, rollover wallet, Razorpay &amp; top-ups</span>
+          </button>
+        </div>
+      </fieldset>
+    </div>
+  </dialog>
+
+  <!-- Music Library Modal -->
+  <dialog id="music-library-modal" class="pop music-pop">
+    <form method="dialog" class="pop-head">
+      <h3>🎵 Direct Music Library &amp; Copyright-Free Catalog</h3>
+      <button class="ghost" value="close">Close</button>
+    </form>
+    <div class="pop-body">
+      <div class="music-tab-bar" id="ml-tabs">
+        <button type="button" class="music-tab-btn on" data-mltab="library">📚 My Library</button>
+        <button type="button" class="music-tab-btn" data-mltab="discover">🔥 Free YouTube Songs (1,440+)</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+        <input type="text" id="ml-search" placeholder="🔍 Search tracks, moods, BPM..." style="flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px">
+        <label class="ghost" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink)">
+          <span>+ Upload Audio</span>
+          <input type="file" id="ml-upload-input" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/*" hidden>
+        </label>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <input type="url" id="ml-url-input" placeholder="Paste direct MP3 URL or YouTube copyright-free URL..." style="flex:1;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;font-size:12.5px">
+        <button type="button" class="ghost" id="ml-url-import-btn" style="font-size:12px;font-weight:600">⬇ Import URL</button>
+      </div>
+      <div id="ml-cats" class="music-cats"></div>
+      <div id="ml-list" class="music-list"></div>
+      <p class="note" id="ml-license-note" style="margin-top:8px">Copyright-free discover tracks are powered by Incompetech (Kevin MacLeod, CC-BY 4.0) — safe for YouTube monetization with attribution.</p>
+    </div>
+  </dialog>
+
+  <!-- Mobile QR Download Modal (for YouTube App Trending Songs Upload) -->
+  <dialog id="mobile-export-modal" class="pop">
+    <form method="dialog" class="pop-head">
+      <h3>📱 Send Rendered Short to Phone</h3>
+      <button class="ghost" value="close">Close</button>
+    </form>
+    <div class="pop-body" style="text-align:center">
+      <p class="note" style="margin:0 0 14px">Scan this QR code with your phone camera to save the MP4 directly to your gallery, then add any trending Bollywood or pop song inside the YouTube app.</p>
+      <div id="mobile-export-qr" class="qr-frame">Generating QR code…</div>
+      <div style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <a id="mobile-export-dl" class="primary" href="#" download style="margin-top:0">⬇ Direct Download MP4</a>
+        <button type="button" class="ghost" id="mobile-export-copy">📋 Copy 1-Hour Phone Link</button>
+      </div>
+      <fieldset style="text-align:left;margin-top:16px">
+        <legend>How to Add Trending Bollywood Songs Safely</legend>
+        <ol class="guide-steps">
+          <li>Scan the QR code above on your phone and download the MP4 file.</li>
+          <li>Open the <strong>YouTube mobile app</strong> &rarr; tap <strong>+ Create Short</strong> &rarr; choose this video from your gallery.</li>
+          <li>Tap <strong>Add Sound</strong> at the top, pick any trending Bollywood/pop song, adjust voice vs song volume, and post!</li>
+        </ol>
+      </fieldset>
+    </div>
+  </dialog>
 
   <!-- YouTube Settings Modal -->
   <dialog id="yt-modal" class="pop">
     <form method="dialog" class="pop-head">
-      <h3>YouTube Account & API Settings</h3>
+      <h3>YouTube Account &amp; API Settings</h3>
       <button class="ghost" value="close">Close</button>
     </form>
     <div class="pop-body">
+      <div id="yt-quota-box" class="yt-box" style="margin-bottom:12px"></div>
       <div id="yt-account-info" class="yt-box"></div>
-      
-      <fieldset>
-        <legend>Google Cloud OAuth 2.0 Credentials</legend>
-        <p class="note">To upload and schedule to your channel, enter your OAuth Client credentials from Google Cloud Console (YouTube Data API v3 enabled).</p>
-        <label>Client ID <input id="yt-client-id" placeholder="xxxx.apps.googleusercontent.com"></label>
-        <label>Client Secret <input id="yt-client-secret" type="password" placeholder="GOCSPX-xxxx"></label>
-        <label>Redirect URI <input id="yt-redirect-uri" placeholder="http://localhost:3000/api/youtube/callback" readonly></label>
-        <div class="inline">
-          <button type="button" class="ghost" id="yt-save-creds">Save Credentials</button>
-          <button type="button" class="primary" id="yt-connect-btn">Connect YouTube Channel</button>
-          <button type="button" class="ghost danger" id="yt-disconnect-btn" hidden>Disconnect Channel</button>
-        </div>
-      </fieldset>
+      <div id="yt-channels-list" style="margin-bottom:14px"></div>
 
-      <fieldset>
-        <legend>Quick Setup Guide</legend>
-        <ol class="guide-steps">
-          <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">Google Cloud Console</a> and create a project.</li>
-          <li>Go to <strong>APIs & Services &gt; Library</strong> and enable <strong>YouTube Data API v3</strong>.</li>
-          <li>Under <strong>OAuth consent screen</strong>, choose External, set User Support Email, and add scope <code>.../auth/youtube.upload</code>. (Add your email as a Test User).</li>
-          <li>Under <strong>Credentials</strong>, create <strong>OAuth Client ID</strong> (Web application) with Authorized Redirect URI <code>http://localhost:3000/api/youtube/callback</code>.</li>
-          <li>Paste the Client ID and Client Secret above and click <strong>Connect</strong>.</li>
-        </ol>
-      </fieldset>
+      <div class="inline" style="margin-bottom:14px">
+        <button type="button" class="primary" id="yt-connect-btn">Connect YouTube Channel</button>
+        <button type="button" class="ghost danger" id="yt-disconnect-btn" hidden>Disconnect Channel</button>
+      </div>
     </div>
   </dialog>
 
@@ -125,18 +791,27 @@
         </p>
 
         <label style="display:block;margin-bottom:8px">
-          Select exported <code>cookies.txt</code> file:
-          <input type="file" id="yt-cookie-file-input" accept=".txt" style="margin-top:4px">
+          Select exported <code>cookies.txt</code> or <code>cookies.json</code> file:
+          <input type="file" id="yt-cookie-file-input" accept=".txt,.json" style="margin-top:4px">
         </label>
 
         <label style="display:block;margin-bottom:8px">
-          Or paste cookie text:
+          Or paste cookie text (Netscape <code>cookies.txt</code> or JSON export):
           <textarea id="yt-cookie-text" rows="5" placeholder="# Netscape HTTP Cookie File&#10;.youtube.com	TRUE	/	TRUE	..."></textarea>
         </label>
 
+        <div id="yt-cookie-scope-wrap" hidden style="margin-bottom:10px">
+          <label style="margin-top:0">Apply Cookies To:
+            <select id="yt-cookie-scope">
+              <option value="shared">🌍 Shared Server-Wide (All live users)</option>
+              <option value="personal">👤 Only my account</option>
+            </select>
+          </label>
+        </div>
+
         <div class="inline" style="display:flex;gap:8px;align-items:center;margin-top:10px">
-          <button type="button" class="primary" id="yt-cookie-save-btn">Save Cookies</button>
-          <button type="button" class="ghost" id="yt-cookie-test-btn" hidden>🔍 Test / Verify Cookies</button>
+          <button type="button" class="primary" id="yt-cookie-save-btn">Save &amp; Verify Cookies</button>
+          <button type="button" class="ghost" id="yt-cookie-test-btn" hidden>🔍 Verify Again</button>
           <button type="button" class="ghost danger" id="yt-cookie-delete-btn" hidden>Delete Cookies</button>
         </div>
       </fieldset>
@@ -171,6 +846,12 @@
     <div class="pop-body">
       <div id="yt-upload-status" class="note" style="margin-bottom:12px"></div>
       <div id="yt-channel-badge" class="yt-badge-bar"></div>
+      <div id="ytu-channel-wrap" style="margin-bottom:10px" hidden>
+        <label style="margin:0">Target YouTube Channel
+          <select id="ytu-channel-select"></select>
+        </label>
+      </div>
+      <div id="ytu-quota-warn" class="note" style="margin-bottom:10px;display:none"></div>
 
       <label>Short Title (max 100 characters, auto-adds #Shorts)
         <input id="ytu-title" maxlength="100" placeholder="e.g. Can you remember 3 reels ago? #Shorts">
@@ -213,56 +894,64 @@
         </div>
 
         <div id="ytu-schedule-panels" style="margin-top:12px">
+          <!-- Audience Switcher (India Default) + Quick 1h -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <div class="seg" id="ytu-region-switch" style="margin:0">
+              <button type="button" data-region="in" class="on">🇮🇳 India (IST)</button>
+              <button type="button" data-region="us">🇺🇸 US (EST)</button>
+            </div>
+            <button type="button" class="ghost" id="ytu-quick-1h" style="padding:5px 10px;font-size:12px;font-weight:700;border-color:var(--signal);color:var(--signal)">⏱️ In 1 Hour (Now +1h)</button>
+          </div>
+
           <!-- Step 1: Date / Target Day Selector -->
           <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <span style="font-size:12px;font-weight:700;color:var(--ink)">📅 Step 1: Select Target Date</span>
-              <span id="ytu-day-label" style="font-size:11.5px;font-weight:700;color:var(--signal)">Tomorrow (Day 1)</span>
+              <span id="ytu-day-label" style="font-size:11.5px;font-weight:700;color:var(--signal)">Today (After +1h)</span>
             </div>
             <div class="seg ytu-day-pills" id="ytu-day-pills" style="margin-bottom:6px">
-              <button type="button" data-day-offset="1" class="on">Tomorrow (Day 1)</button>
+              <button type="button" data-day-offset="0" class="on">Today (+1h)</button>
+              <button type="button" data-day-offset="1">Tomorrow</button>
               <button type="button" data-day-offset="2">Day 2 (+2d)</button>
               <button type="button" data-day-offset="3">Day 3 (+3d)</button>
-              <button type="button" data-day-offset="0">Today</button>
-              <button type="button" data-day-offset="custom">📅 Custom Date</button>
+              <button type="button" data-day-offset="custom">📅 Custom</button>
             </div>
             <div id="ytu-custom-date-box" style="display:none;margin-top:8px">
               <input type="date" id="ytu-custom-date-input" style="padding:6px 10px;border-radius:6px;border:1px solid var(--rule);width:100%">
             </div>
           </div>
 
-          <!-- Step 2: All Three Peak Slots for Selected Date -->
+          <!-- Step 2: All Three Peak Slots for Selected Date & Region -->
           <div style="margin-bottom:12px">
-            <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px">
-              ⚡ Step 2: Select From All Three Daily Peak Slots
+            <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px" id="ytu-slots-heading">
+              ⚡ Step 2: Select From India Prime-Time Slots (Switch to US above anytime)
             </div>
             <div class="ytu-preset-grid" id="ytu-three-slots">
-              <button type="button" class="ghost ytu-slot-btn" data-slot="us_lunch">
-                <span class="slot-badge dual">🥪 Option 1: US Lunch</span>
-                <span class="slot-main" id="slot-lbl-lunch-us">12:00 PM EST</span>
-                <span class="slot-sub" id="slot-lbl-lunch-ist">🇮🇳 10:30 PM IST</span>
-                <span class="slot-tag">Dual-Market Sweet Spot (US Lunch + IN Night)</span>
+              <button type="button" class="ghost ytu-slot-btn" data-slot-idx="0">
+                <span class="slot-badge" id="slot-badge-0">☀️ Slot 1</span>
+                <span class="slot-main" id="slot-main-0">9:00 AM IST</span>
+                <span class="slot-sub" id="slot-sub-0">🇺🇸 10:30 PM EST</span>
+                <span class="slot-tag" id="slot-tag-0">Morning Commute</span>
               </button>
-              <button type="button" class="ghost ytu-slot-btn" data-slot="us_evening">
-                <span class="slot-badge">🌆 Option 2: US Evening</span>
-                <span class="slot-main" id="slot-lbl-evening-us">5:30 PM EST</span>
-                <span class="slot-sub" id="slot-lbl-evening-ist">🇮🇳 4:00 AM IST (Next AM)</span>
-                <span class="slot-tag">After-Work Commute & Dinner Window</span>
+              <button type="button" class="ghost ytu-slot-btn" data-slot-idx="1">
+                <span class="slot-badge dual" id="slot-badge-1">🌆 Slot 2</span>
+                <span class="slot-main" id="slot-main-1">6:00 PM IST</span>
+                <span class="slot-sub" id="slot-sub-1">🇺🇸 7:30 AM EST</span>
+                <span class="slot-tag" id="slot-tag-1">Evening Transit Rush</span>
               </button>
-              <button type="button" class="ghost ytu-slot-btn active" data-slot="us_prime">
-                <span class="slot-badge high-rpm">🏆 Option 3: US Prime</span>
-                <span class="slot-main" id="slot-lbl-prime-us">8:30 PM EST</span>
-                <span class="slot-sub" id="slot-lbl-prime-ist">🇮🇳 7:00 AM IST (Next AM)</span>
-                <span class="slot-tag">Highest US Audience Retention & RPM 💰</span>
+              <button type="button" class="ghost ytu-slot-btn active" data-slot-idx="2">
+                <span class="slot-badge high-rpm" id="slot-badge-2">🏆 Prime</span>
+                <span class="slot-main" id="slot-main-2">8:30 PM IST</span>
+                <span class="slot-sub" id="slot-sub-2">🇺🇸 10:00 AM EST</span>
+                <span class="slot-tag" id="slot-tag-2">Highest India Retention</span>
               </button>
             </div>
           </div>
 
-          <!-- Secondary Tabs (India Focus / Quick Matrix) -->
+          <!-- Secondary Tabs (Standard vs Full 3-Day Matrix) -->
           <div class="seg ytu-tz-seg" id="ytu-tz-tabs" style="margin-bottom:10px">
             <button type="button" class="on" data-tz-tab="none">⚡ Standard View</button>
             <button type="button" data-tz-tab="matrix">📅 Next 3 Days Full Matrix</button>
-            <button type="button" data-tz-tab="in">🇮🇳 India Domestic Peaks</button>
           </div>
 
           <!-- Full 3 Days Matrix View -->
@@ -270,35 +959,11 @@
             <div class="matrix-grid" id="ytu-matrix-container" style="display:flex;flex-direction:column;gap:8px"></div>
           </div>
 
-          <!-- India Peak Buttons Panel -->
-          <div id="ytu-tab-in" class="ytu-tz-panel" hidden>
-            <div class="ytu-preset-grid">
-              <button type="button" class="ghost ytu-slot-btn" data-slot="in_dinner">
-                <span class="slot-badge prime">🌟 India Prime</span>
-                <span class="slot-main">8:30 PM IST</span>
-                <span class="slot-sub">🇺🇸 10:00 AM EST (US Morning)</span>
-                <span class="slot-tag">Peak Evening Viewership in India</span>
-              </button>
-              <button type="button" class="ghost ytu-slot-btn" data-slot="in_morning">
-                <span class="slot-badge">☕ India Morning</span>
-                <span class="slot-main">9:00 AM IST</span>
-                <span class="slot-sub">🇺🇸 10:30 PM EST (Previous Night)</span>
-                <span class="slot-tag">Morning Commute & Mindset</span>
-              </button>
-              <button type="button" class="ghost ytu-slot-btn" data-slot="in_evening">
-                <span class="slot-badge">🌇 India Evening</span>
-                <span class="slot-main">6:00 PM IST</span>
-                <span class="slot-sub">🇺🇸 7:30 AM EST (US Early)</span>
-                <span class="slot-tag">Office Exit & Relax Transit</span>
-              </button>
-            </div>
-          </div>
-
           <!-- Dynamic Dual-Timezone Live Preview Box -->
           <div id="ytu-tz-preview" class="ytu-tz-card" style="margin-top:12px">
             <div class="tz-card-header">
               <span>🕒 <strong>Scheduled Release Preview</strong></span>
-              <span id="ytu-preview-target" class="tz-target-chip">US Prime Window</span>
+              <span id="ytu-preview-target" class="tz-target-chip">India Prime Window</span>
             </div>
             <div class="tz-grid">
               <div class="tz-col">
@@ -321,6 +986,9 @@
             </div>
           </div>
         </div>
+        <label class="check" style="margin-top:12px;font-size:13px">
+          <input type="checkbox" id="ytu-auto-thumb" checked> 🖼️ Auto-set custom 9:16 Shorts thumbnail after upload
+        </label>
       </fieldset>
 
       <div class="bar" id="ytu-bar" hidden><i style="background:#ff0000"></i></div>
@@ -333,37 +1001,46 @@
     </div>
   </dialog>
 
-  <!-- Batch Multi-Day Scheduling Modal -->
+  <!-- Batch One-Go / Multi-Day Scheduling Modal -->
   <dialog id="batch-sched-modal" class="pop">
     <form method="dialog" class="pop-head">
       <div style="display:flex;align-items:center;gap:8px">
         <span style="font-size:18px">📅</span>
-        <h3 style="margin:0">Batch Schedule Shorts (Next 2–3 Days)</h3>
+        <h3 style="margin:0">One-Go &amp; Batch Schedule Shorts</h3>
       </div>
       <button class="ghost" value="close">Close</button>
     </form>
     <div class="pop-body">
-      <p style="margin:0 0 14px;color:var(--soft);font-size:13.5px">
-        Automatically distribute all rendered clips into the <strong>3 daily peak viral slots</strong> (US Lunch 12 PM, Evening 5:30 PM, and Prime 8:30 PM EST / India IST equivalent) across consecutive days.
+      <p style="margin:0 0 12px;color:var(--soft);font-size:13.5px">
+        Schedule unscheduled rendered Shorts across <strong>India / US prime-time slots</strong> starting from <strong>Today (+1 Hour)</strong>. Already-scheduled clips and taken time slots are skipped automatically.
       </p>
 
-      <div class="two" style="margin-bottom:14px">
-        <label>Start Scheduling From
-          <select id="batch-start-day">
-            <option value="1">Tomorrow (Day 1 - Recommended)</option>
-            <option value="2">Day 2 (+2 Days)</option>
-            <option value="3">Day 3 (+3 Days)</option>
-            <option value="0">Today (Next upcoming slot)</option>
+      <div class="two" style="margin-bottom:10px">
+        <label>Audience Region (Default India)
+          <select id="batch-region">
+            <option value="in" selected>India Prime Time (IST) [Default]</option>
+            <option value="us">US Prime Time (EST)</option>
           </select>
         </label>
-        <div>
-          <label>Target Market & High-RPM Strategy
-            <select id="batch-strategy" disabled>
-              <option value="us">🇺🇸 US Peak Slots (12 PM, 5:30 PM, 8:30 PM EST)</option>
-            </select>
-          </label>
-        </div>
+        <label>Start Scheduling From
+          <select id="batch-start-day">
+            <option value="0" selected>Today (After +1 Hour - Recommended)</option>
+            <option value="1">Tomorrow (Day 1)</option>
+            <option value="2">Day 2 (+2 Days)</option>
+            <option value="3">Day 3 (+3 Days)</option>
+          </select>
+        </label>
       </div>
+
+      <div style="margin-bottom:10px">
+        <label>Target YouTube Channel
+          <select id="batch-channel-select"></select>
+        </label>
+      </div>
+
+      <label class="check" style="margin-bottom:12px;font-size:13px">
+        <input type="checkbox" id="batch-auto-thumb" checked> 🖼️ Auto-set custom 9:16 Shorts thumbnail on each Short
+      </label>
 
       <div style="font-size:13px;font-weight:700;margin-bottom:8px">Preview Schedule Plan:</div>
       <div id="batch-slots-preview" class="batch-preview-list" style="max-height:240px;overflow-y:auto;border:1px solid var(--rule);border-radius:8px;padding:8px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">
@@ -452,7 +1129,137 @@
     </div>
   </dialog>
 
+  <!-- Local Storage & Disk Space Modal -->
+  <dialog id="storage-modal" class="pop">
+    <form method="dialog" class="pop-head">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:18px">💾</span>
+        <h3 style="margin:0">Local Storage & Disk Manager</h3>
+      </div>
+      <button class="ghost" value="close">Close</button>
+    </form>
+    <div class="pop-body">
+      <p style="margin:0 0 14px;color:var(--soft);font-size:13.5px">
+        Manage local disk space on this PC across all 50 creator projects. Raw source videos (3–5 GB each) can be pruned once clips are rendered to keep your hard drive lean.
+      </p>
+
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px">
+        <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:11px;color:var(--soft);text-transform:uppercase;font-weight:700">Free Disk Space</div>
+          <div id="sm-free-gb" style="font-size:20px;font-weight:800;color:var(--signal);margin-top:4px">-- GB</div>
+          <div id="sm-total-gb" style="font-size:11px;color:var(--soft)">of -- GB</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:11px;color:var(--soft);text-transform:uppercase;font-weight:700">Raw Source Videos</div>
+          <div id="sm-raw-gb" style="font-size:20px;font-weight:800;color:var(--danger,#c6283e);margin-top:4px">-- GB</div>
+          <div style="font-size:11px;color:var(--soft)">source & proxy files</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:11px;color:var(--soft);text-transform:uppercase;font-weight:700">Rendered Shorts</div>
+          <div id="sm-clips-gb" style="font-size:20px;font-weight:800;color:var(--ink);margin-top:4px">-- GB</div>
+          <div style="font-size:11px;color:var(--soft)">ready to post</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--rule);border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:11px;color:var(--soft);text-transform:uppercase;font-weight:700">Orphaned Temp Space</div>
+          <div id="sm-orphan-gb" style="font-size:20px;font-weight:800;color:var(--ink);margin-top:4px">-- GB</div>
+          <div style="font-size:11px;color:var(--soft)">abandoned downloads</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--rule)">
+        <button type="button" class="primary" id="sm-clean-orphans-btn" style="padding:8px 14px;font-size:12.5px;font-weight:600">🧹 Clean Abandoned Temp Files</button>
+        <button type="button" class="ghost" id="sm-refresh-btn" style="padding:8px 14px;font-size:12.5px">🔄 Refresh Stats</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Auth Login / Register Overlay -->
+  <div id="auth-overlay" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px">
+    <form id="auth-login-form" class="card" style="width:min(400px,100%);padding:24px;box-shadow:0 20px 45px rgba(0,0,0,0.28)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:22px">🔐</span>
+          <h2 style="margin:0" id="auth-modal-title">Sign In to Cliphunt</h2>
+        </div>
+        <button type="button" class="ghost" id="auth-close-btn" title="Close" aria-label="Close Sign In" style="padding:4px 9px;font-size:15px;line-height:1">✕</button>
+      </div>
+      <p class="sub" style="margin-top:0;margin-bottom:14px" id="auth-modal-sub">Access your projects, clips, and schedules.</p>
+      <div id="auth-google-wrap" hidden style="margin-bottom:14px">
+        <button type="button" id="auth-google-btn" class="ghost" style="width:100%;padding:10px 14px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;border-color:var(--rule);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.05)">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <div style="text-align:center;font-size:11px;color:var(--soft);margin-top:6px">Quick sign in with your Google email</div>
+        <div style="display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:var(--soft);font-size:11.5px">
+          <span style="flex:1;height:1px;background:var(--rule)"></span>
+          <span>or use email / password</span>
+          <span style="flex:1;height:1px;background:var(--rule)"></span>
+        </div>
+      </div>
+      <div class="seg" id="auth-mode-tabs" role="tablist" style="margin-bottom:14px">
+        <button type="button" role="tab" data-auth-mode="login" class="on">Sign In</button>
+        <button type="button" role="tab" data-auth-mode="register">Create Account</button>
+      </div>
+      <div id="auth-name-wrap" hidden>
+        <label style="margin-top:0;margin-bottom:10px">Full Name
+          <input type="text" id="auth-name-input" autocomplete="name" placeholder="e.g. Priya Sharma" minlength="2" maxlength="80">
+        </label>
+      </div>
+      <label style="margin-top:0;margin-bottom:10px">Email <span id="auth-email-hint" style="font-size:11px;color:var(--soft)">(optional for Admin password)</span>
+        <input type="text" id="auth-email-input" autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label style="margin-top:0;margin-bottom:12px">Password
+        <input type="password" id="auth-password-input" autocomplete="current-password" placeholder="Enter password..." required>
+      </label>
+      <div id="auth-login-error" class="err" hidden style="margin-bottom:12px;padding:8px 10px;border-radius:6px;font-size:12.5px"></div>
+      <button type="submit" id="auth-login-submit" class="primary" style="width:100%;padding:10px;font-weight:700">Sign In</button>
+      <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);text-align:center;font-size:11.5px;color:var(--soft);line-height:1.5">
+        By continuing, you agree to our
+        <a href="https://sushilkumar.tech/privacy-policy.html" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Privacy Policy</a>
+        &amp;
+        <a href="https://sushilkumar.tech/terms-of-service.html" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Terms of Service</a>.
+      </div>
+    </form>
+  </div>
+
+  <footer style="max-width:1280px;margin:24px auto 16px;padding:12px 24px 0;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--soft)">
+    <span>Cliphunt &middot; Operated by <a href="https://sushilkumar.tech" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Sushil Kumar</a></span>
+    <span style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+      <button type="button" id="footer-theme-toggle" class="ghost" style="padding:3px 10px;font-size:11.5px;border-radius:99px" title="Switch Light / Dark / Auto theme">🌓 Theme: Auto</button>
+      <a href="/help" id="footer-help-link" style="color:inherit;text-decoration:underline">❓ Help &amp; FAQ</a>
+      <a href="/feedback" id="footer-feedback-link" style="color:inherit;text-decoration:underline">💬 Feedback</a>
+      <a href="https://sushilkumar.tech/privacy-policy.html" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Privacy Policy</a>
+      <a href="https://sushilkumar.tech/terms-of-service.html" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Terms of Service</a>
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">Google Privacy Policy</a>
+      <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:underline">YouTube Terms</a>
+    </span>
+  </footer>
+
+  <!-- Separate Admin Portal Login Modal -->
+  <dialog id="admin-login-modal" class="pop" style="width:min(410px,94vw)">
+    <form method="dialog" class="pop-head">
+      <h3>🛡️ Admin Portal Sign In</h3>
+      <button class="ghost" value="close">✕</button>
+    </form>
+    <form id="admin-login-form" class="pop-body" style="display:flex;flex-direction:column;gap:10px">
+      <p class="note" style="margin:0">Restricted to <strong>Administrator accounts</strong> (end-user accounts cannot access the Admin Panel).</p>
+      <label style="margin:0">Admin Email (or leave blank / <code>admin</code> for Root Password)
+        <input type="text" id="admin-login-email" autocomplete="username" placeholder="admin@example.com or admin">
+      </label>
+      <label style="margin:0">Admin Password
+        <input type="password" id="admin-login-password" autocomplete="current-password" required placeholder="Enter admin password...">
+      </label>
+      <div id="admin-login-error" class="err" hidden style="padding:8px 10px;border-radius:6px;font-size:12.5px"></div>
+      <button type="submit" id="admin-login-submit" class="primary" style="margin:4px 0 0;padding:10px">Sign In to Admin Panel</button>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="/app.js?v=4" type="module"></script>
+  <script src="/app.js?v=43" type="module"></script>
 </body>
 </html>

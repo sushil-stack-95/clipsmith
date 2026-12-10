@@ -79,7 +79,9 @@ export function buildASS({ W, H, words, cap, title }) {
   }
   if (title?.enabled && title.text) {
     const line = title.upper ? title.text.toUpperCase() : title.text;
-    out.push(ev(0.1, Math.max(1, title.seconds || 3), 'Title', `{\\fad(250,250)}${esc(line)}`));
+    const endSec = title.persistent && title.clipDuration ? Math.max(2, title.clipDuration) : Math.max(1, title.seconds || 3);
+    const fade = title.persistent ? '{\\fad(250,0)}' : '{\\fad(250,250)}';
+    out.push(ev(0.1, endSec, 'Title', `${fade}${esc(line)}`));
   }
 
   const tSize = Math.round(H * 0.04);

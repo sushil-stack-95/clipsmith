@@ -91,33 +91,120 @@ export function getHistoryStats() {
   };
 }
 
+const INDIA_SLOTS = [
+  { h: 9, m: 0, tag: '☕ Morning', label: '9:00 AM IST (India Morning)' },
+  { h: 13, m: 30, tag: '🥪 Lunch', label: '1:30 PM IST (India Lunch Break)' },
+  { h: 18, m: 0, tag: '🌆 Evening', label: '6:00 PM IST (India Commute)' },
+  { h: 20, m: 30, tag: '🏆 Prime', label: '8:30 PM IST (India Prime-Time)' },
+];
+
+const US_SLOTS = [
+  { h: 12, m: 0, tag: '🥪 Lunch', label: '12:00 PM EST (US Lunch Browsing)' },
+  { h: 17, m: 30, tag: '🌆 Evening', label: '5:30 PM EST (US Evening Commute)' },
+  { h: 20, m: 30, tag: '🏆 Prime', label: '8:30 PM EST (US Prime-Time Scrolling)' },
+];
+
 /**
- * Calculates next available US peak publishing slots (12:00 PM, 5:30 PM, 8:30 PM EST)
- * avoiding any slots already booked in the schedule database.
+ * Calculates next publishing slots starting at least `minBufferHours` (default 1h) from now.
+ * region: 'in' (India IST default) | 'us' (America/New_York)
+ * mode: 'prime' (region peak windows) | 'hourly' (every N hours starting Now + 1h)
  */
-export function getNextUsPeakSlots(count = 5, minBufferHours = 2, startDayOffset = 0) {
+export function getNextPeakSlots(optsOrCount = 5, minBufferHoursArg = 1, startDayOffsetArg = 0) {
+  const opts = typeof optsOrCount === 'object' && optsOrCount !== null
+    ? { count: 5, minBufferHours: 1, startDayOffset: 0, region: 'in', mode: 'prime', intervalHours: 1, ...optsOrCount }
+    : { count: optsOrCount, minBufferHours: minBufferHoursArg, startDayOffset: startDayOffsetArg, region: 'in', mode: 'prime', intervalHours: 1 };
+
+  const count = Math.max(1, Number(opts.count) || 5);
+  const minBufferHours = Math.max(0.25, Number(opts.minBufferHours) || 1);
+  const region = opts.region === 'us' ? 'us' : 'in';
+  const mode = opts.mode === 'hourly' ? 'hourly' : 'prime';
+  const intervalHours = Math.max(0.5, Number(opts.intervalHours) || 1);
+
   const schedule = loadSchedule();
-  const bookedIsoSet = new Set(
-    schedule
-      .filter((s) => s.status === 'scheduled' || s.status === 'uploading' || s.status === 'uploaded')
-      .map((s) => s.publishAt)
-      .filter(Boolean)
-  );
+  const channelFilter = opts.channelId || null;
+  const occupiedTimes = [];
+  for (const s of schedule) {
+    if ((s.status === 'scheduled' || s.status === 'uploading' || s.status === 'uploaded') && s.publishAt) {
+      if (channelFilter && s.channelId && s.channelId !== channelFilter) continue;
+      const ms = Date.parse(s.publishAt);
+      if (Number.isFinite(ms)) occupiedTimes.push(ms);
+    }
+  }
+  for (const c of Object.values(db.clips || {})) {
+    if ((c.youtube?.status === 'uploaded' || c.youtube?.status === 'uploading') && c.youtube?.publishAt) {
+      if (channelFilter && c.youtube.channelId && c.youtube.channelId !== channelFilter) continue;
+      const ms = Date.parse(c.youtube.publishAt);
+      if (Number.isFinite(ms)) occupiedTimes.push(ms);
+    }
+  }
+  for (const extra of opts.excludeTimestamps || []) {
+    const ms = typeof extra === 'number' ? extra : Date.parse(extra);
+    if (Number.isFinite(ms)) occupiedTimes.push(ms);
+  }
+  const isSlotTaken = (ts) => occupiedTimes.some((u) => Math.abs(u - ts) < 30 * 60 * 1000);
 
   const minTimestamp = Date.now() + minBufferHours * 3600 * 1000;
-  const targetTimes = [
-    { h: 12, m: 0, label: '12:00 PM EST (US Lunch Browsing)' },
-    { h: 17, m: 30, label: '5:30 PM EST (US Evening Commute)' },
-    { h: 20, m: 30, label: '8:30 PM EST (US Prime-Time Scrolling)' },
-  ];
-
   const slots = [];
-  let dayOffset = Math.max(0, Number(startDayOffset) || 0);
+
+  const fmtSlot = (utcDate, tagLabel, primaryLabel) => {
+    const usDateFmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(utcDate);
+
+    const istDateFmt = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(utcDate);
+
+    return {
+      utcIso: utcDate.toISOString(),
+      timestamp: utcDate.getTime(),
+      region,
+      mode,
+      tag: tagLabel,
+      primaryLabel: primaryLabel || (region === 'in' ? `${istDateFmt} IST` : `${usDateFmt} EST`),
+      usLabel: `${usDateFmt} EST`,
+      istLabel: `${istDateFmt} IST`,
+    };
+  };
+
+  if (mode === 'hourly') {
+    const dayShiftMs = Math.max(0, Number(opts.startDayOffset) || 0) * 86400 * 1000;
+    const baseMs = Date.now() + dayShiftMs + minBufferHours * 3600 * 1000;
+    // Round cleanly up to next 15-minute boundary
+    const quarterMs = 15 * 60 * 1000;
+    let cursor = Math.ceil(baseMs / quarterMs) * quarterMs;
+    let guard = 0;
+    while (slots.length < count && guard < 200) {
+      const utcDate = new Date(cursor);
+      if (!isSlotTaken(utcDate.getTime())) {
+        slots.push(fmtSlot(utcDate, `⏱️ +${slots.length + 1}h`));
+      }
+      cursor += intervalHours * 3600 * 1000;
+      guard++;
+    }
+    return slots;
+  }
+
+  const timeZone = region === 'in' ? 'Asia/Kolkata' : 'America/New_York';
+  const targetTimes = region === 'in' ? INDIA_SLOTS : US_SLOTS;
+  let dayOffset = Math.max(0, Number(opts.startDayOffset) || 0);
 
   while (slots.length < count && dayOffset < 45) {
     const checkDate = new Date(Date.now() + dayOffset * 86400 * 1000);
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -128,40 +215,11 @@ export function getNextUsPeakSlots(count = 5, minBufferHours = 2, startDayOffset
     const day = Number(parts.find((p) => p.type === 'day').value);
 
     for (const t of targetTimes) {
-      // Calculate exact UTC timestamp corresponding to America/New_York date and time
-      const utcTimestamp = nyTimeToUtc(year, month, day, t.h, t.m);
+      const utcTimestamp = tzTimeToUtc(timeZone, year, month, day, t.h, t.m);
       if (utcTimestamp >= minTimestamp) {
         const utcDate = new Date(utcTimestamp);
-        const iso = utcDate.toISOString();
-
-        if (!bookedIsoSet.has(iso)) {
-          const usDateFmt = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'America/New_York',
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true,
-          }).format(utcDate);
-
-          const istDateFmt = new Intl.DateTimeFormat('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true,
-          }).format(utcDate);
-
-          slots.push({
-            utcIso: iso,
-            timestamp: utcTimestamp,
-            usLabel: `${usDateFmt} EST (${t.label})`,
-            istLabel: `${istDateFmt} IST`,
-          });
-
+        if (!isSlotTaken(utcTimestamp)) {
+          slots.push(fmtSlot(utcDate, t.tag));
           if (slots.length >= count) break;
         }
       }
@@ -172,16 +230,15 @@ export function getNextUsPeakSlots(count = 5, minBufferHours = 2, startDayOffset
   return slots;
 }
 
-/**
- * Accurately converts America/New_York Y-M-D H:M to UTC milliseconds timestamp
- */
-function nyTimeToUtc(year, month, day, hour, minute) {
-  // Initial estimate in UTC
+export function getNextUsPeakSlots(count = 5, minBufferHours = 1, startDayOffset = 0) {
+  return getNextPeakSlots({ count, minBufferHours, startDayOffset, region: 'us', mode: 'prime' });
+}
+
+function tzTimeToUtc(timeZone, year, month, day, hour, minute) {
   const d = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
-  // Compare what America/New_York returns for this estimate
-  const nyParts = Object.fromEntries(
+  const tzParts = Object.fromEntries(
     new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
+      timeZone,
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',
@@ -193,9 +250,8 @@ function nyTimeToUtc(year, month, day, hour, minute) {
       .formatToParts(d)
       .map((p) => [p.type, Number(p.value)])
   );
-
-  const nyDateAsUtc = Date.UTC(nyParts.year, nyParts.month - 1, nyParts.day, nyParts.hour, nyParts.minute, nyParts.second);
-  const offset = d.getTime() - nyDateAsUtc;
+  const tzDateAsUtc = Date.UTC(tzParts.year, tzParts.month - 1, tzParts.day, tzParts.hour % 24, tzParts.minute, tzParts.second);
+  const offset = d.getTime() - tzDateAsUtc;
   return d.getTime() + offset;
 }
 

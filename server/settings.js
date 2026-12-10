@@ -24,6 +24,7 @@ const hex = (v, d) => (HEX.test(String(v || '')) ? String(v) : d);
 export function sanitizeSettings(s) {
   if (!s || typeof s !== 'object') return s;
   s.bg = BGS.has(s.bg) ? s.bg : 'blur';
+  s.dynamicZoom = ['none', 'slow', 'punch'].includes(s.dynamicZoom) ? s.dynamicZoom : 'none';
   s.cropX = clamp(s.cropX, 0, 1, 0.5);
   s.fitColor = hex(s.fitColor, '#000000');
   s.filter = FILTERS.has(s.filter) ? s.filter : 'none';
@@ -46,15 +47,22 @@ export function sanitizeSettings(s) {
   s.title.enabled = s.title.enabled !== false;
   s.title.text = String(s.title.text || '').slice(0, 200);
   s.title.seconds = clamp(s.title.seconds, 1, 10, 3);
+  s.title.persistent = !!s.title.persistent;
   s.title.upper = !!s.title.upper;
 
   s.music = s.music && typeof s.music === 'object' ? s.music : {};
   s.music.track = s.music.track ? path.basename(String(s.music.track)).slice(0, 120) : '';
   s.music.volume = clamp(s.music.volume, 0, 1, 0.18);
+  s.music.startSec = Math.round(clamp(s.music.startSec, 0, 300, 0));
+
+  s.sfx = s.sfx && typeof s.sfx === 'object' ? s.sfx : {};
+  s.sfx.drop = !!s.sfx.drop;
+  s.sfx.whoosh = !!s.sfx.whoosh;
 
   s.voice = s.voice && typeof s.voice === 'object' ? s.voice : {};
   s.voice.mode = VOICE.has(s.voice.mode) ? s.voice.mode : 'duck';
   s.voice.volume = clamp(s.voice.volume, 0, 3, 1.3);
+  s.voice.cleanVoice = s.voice.cleanVoice !== false;
 
   s.logo = s.logo && typeof s.logo === 'object' ? s.logo : {};
   s.logo.enabled = !!s.logo.enabled;

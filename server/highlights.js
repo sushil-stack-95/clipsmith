@@ -11,7 +11,7 @@ const nearest = (arr, v) => arr.reduce((b, x) => (Math.abs(x - v) < Math.abs(b -
  * Returns [{start,end,title,hook,reason,score,scores}] sorted best-first.
  */
 export async function findHighlights({ transcript, energy, duration, opts, onUsage, tokenBudget }) {
-  const o = { count: 5, minLen: 20, maxLen: 60, prompt: '', ...opts };
+  const o = { count: 5, minLen: 20, maxLen: 60, prompt: '', skipBeforeSec: 0, chapters: [], ...opts };
   let cands = null;
   let method = 'energy';
   if (transcript?.segments?.length) {
@@ -41,13 +41,22 @@ Return ONLY JSON with this shape, no prose:
 
 async function llmCandidates(transcript, o, { onUsage, tokenBudget } = {}) {
   const windows = [];
-  const segs = transcript.segments;
+  const segs = transcript.segments.filter((s) => s.end > (o.skipBeforeSec || 0));
+  if (!segs.length) return [];
   const WIN = 600;
   const STEP = 540;
+  const startAt = Math.max(0, o.skipBeforeSec || 0);
   const end = segs[segs.length - 1].end;
-  for (let t = 0; t < end; t += STEP) {
+  const chList = Array.isArray(o.chapters) ? o.chapters : [];
+  for (let t = startAt; t < end; t += STEP) {
     const lines = segs.filter((s) => s.start >= t && s.start < t + WIN).map((s) => `[${Math.round(s.start)}] ${s.text}`);
-    if (lines.length) windows.push(lines.join('\n'));
+    const chInWin = chList.filter((c) => c.end > t && c.start < t + WIN).map((c) => `[${Math.round(c.start)}s-${Math.round(c.end)}s] ${c.title}`);
+    if (lines.length) {
+      windows.push({
+        transcriptText: lines.join('\n'),
+        chaptersText: chInWin.length ? `Video chapters in this window (avoid mid-topic breaks; skip promos):\n${chInWin.join('\n')}\n` : '',
+      });
+    }
   }
   const perWindow = Math.max(2, Math.ceil((o.count * 2) / windows.length));
   const out = [];
@@ -56,7 +65,7 @@ async function llmCandidates(transcript, o, { onUsage, tokenBudget } = {}) {
   async function worker() {
     while (i < windows.length && !stopped) {
       const w = windows[i++];
-      const user = `Clip length: ${o.minLen}-${o.maxLen} seconds. Return up to ${perWindow} clips.${o.prompt ? `\nUser focus: ${o.prompt}` : ''}\n\nTranscript ([seconds] text):\n${w}`;
+      const user = `Clip length: ${o.minLen}-${o.maxLen} seconds. Return up to ${perWindow} clips.${o.prompt ? `\nUser focus: ${o.prompt}` : ''}\n${w.chaptersText}\nTranscript ([seconds] text):\n${w.transcriptText}`;
       let arr = [];
       for (let attempt = 0; attempt < 2 && !arr.length && !stopped; attempt++) {
         try {
@@ -107,7 +116,7 @@ const avg = (a) => (a.length ? a.reduce((x, y) => x + Number(y || 0), 0) / a.len
 
 // ---------- heuristic (no API key) ----------
 function heuristic(transcript, energy, o) {
-  const segs = transcript.segments;
+  const segs = transcript.segments.filter((s) => s.end > (o.skipBeforeSec || 0));
   const out = [];
   for (let i = 0; i < segs.length; i++) {
     let j = i;
@@ -132,17 +141,19 @@ function heuristic(transcript, energy, o) {
 
 function energyOnly(energy, duration, o) {
   const len = Math.round((o.minLen + o.maxLen) / 2);
+  const minT = Math.max(0, o.skipBeforeSec || 0);
   const out = [];
-  for (let t = 0; t + len <= duration; t += Math.max(5, Math.floor(len / 3))) {
+  for (let t = minT; t + len <= duration; t += Math.max(5, Math.floor(len / 3))) {
     out.push({ start: t, end: t + len, title: `Moment at ${fmt(t)}`, hook: '', reason: 'Loud, active audio. Add a transcription provider for smarter picks.', llmScore: 50 });
   }
-  if (!out.length) out.push({ start: 0, end: Math.min(duration, o.maxLen), title: 'Opening', hook: '', reason: 'Video is short.', llmScore: 50 });
+  if (!out.length) out.push({ start: minT, end: Math.min(duration, minT + o.maxLen), title: 'Opening', hook: '', reason: 'Video is short.', llmScore: 50 });
   return out;
 }
 
 // ---------- shared ----------
 function finalize(cands, transcript, energy, duration, o) {
-  const segs = transcript?.segments || [];
+  const minT = Math.max(0, o.skipBeforeSec || 0);
+  const segs = (transcript?.segments || []).filter((s) => s.end > minT);
   const starts = segs.map((s) => s.start);
   const ends = segs.map((s) => s.end);
   const lo = percentile(energy, 0.1);
@@ -151,15 +162,15 @@ function finalize(cands, transcript, energy, duration, o) {
   for (const c of cands) {
     let { start, end } = c;
     if (segs.length) {
-      start = nearest(starts, start);
+      start = nearest(starts, Math.max(minT, start));
       end = nearest(ends, end);
       if (end - start > o.maxLen + 10) {
         const ok = ends.filter((e) => e > start + o.minLen * 0.7 && e <= start + o.maxLen);
         end = ok.length ? ok[ok.length - 1] : start + o.maxLen;
       }
     }
-    start = clamp(start, 0, duration);
-    end = clamp(end, 0, duration);
+    start = clamp(start, minT, duration);
+    end = clamp(end, minT, duration);
     if (end - start < 5) continue;
     const es = energyScore(energy, start, end, lo, hi);
     const score = Math.round(clamp((c.llmScore ?? 50) * 0.8 + es * 0.2, 1, 99));
@@ -192,22 +203,36 @@ function trimTitle(t, max = 48) {
 }
 
 // ---------- post description ----------
-export async function describeClip(text, title) {
+export function buildShortsDescription({ description = '', title = '', channelTitle = '', channelHandle = '' } = {}) {
+  const base = String(description || title || '').trim();
+  const hasCta = /subscribe/i.test(base) && /share/i.test(base);
+  const chClean = String(channelTitle || '').trim();
+  const handleClean = String(channelHandle || '').trim();
+  const chLine = chClean && !base.toLowerCase().includes(chClean.toLowerCase())
+    ? `📺 Watch more on ${chClean}${handleClean ? ` (${handleClean})` : ''}`
+    : '';
+  const ctaLine = hasCta ? '' : '👍 Like, 💬 Comment, 🔔 Subscribe & 📲 Share this Short!';
+  return [base, chLine, ctaLine].filter(Boolean).join('\n\n').trim();
+}
+
+export async function describeClip(text, title, { channelTitle = '', channelHandle = '' } = {}) {
   const limits = tokenLimits();
+  const chSlug = String(channelHandle || channelTitle || '').replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (llmEnabled() && text) {
     try {
       const slice = text.slice(0, Math.min(3000, (limits.clip || 8000) * 4));
+      const brandLabel = channelTitle ? `for YouTube channel "${channelTitle}"` : 'for YouTube Shorts';
       const res = await llm(
-        'You are a viral YouTube Shorts marketer for "The 1% Mindset" channel. Write an ultra-engaging description with a curiosity hook, mind-expanding takeaway, and high-converting hashtags. Return ONLY JSON with this format:\n{"description":"2-3 punchy sentences with an intriguing hook and call to action. No hashtags inside description.","hashtags":["the1percentmindset","shorts","mindset","psychology","viral","focus","discipline"]}',
+        `You are a viral YouTube Shorts copywriter ${brandLabel}. Write an engaging description with a curiosity hook, clear takeaway, and relevant hashtags. Return ONLY JSON with this format:\n{"description":"2-3 punchy sentences with a hook. No hashtags inside description.","hashtags":["shorts","viral","mindset","tips"]}`,
         `Clip title: ${title}\nTranscript:\n${slice}`,
         { maxTokens: Math.min(500, limits.clip || 500) }
       );
       const j = parseJSON(res.text);
       let hashtags = (j.hashtags || []).map((h) => String(h).replace(/^#/, '').toLowerCase().trim()).filter(Boolean);
-      if (!hashtags.includes('the1percentmindset')) hashtags.unshift('the1percentmindset');
+      if (chSlug && !hashtags.includes(chSlug)) hashtags.unshift(chSlug);
       if (!hashtags.includes('shorts')) hashtags.unshift('shorts');
       return {
-        description: j.description || title,
+        description: buildShortsDescription({ description: j.description || title, title, channelTitle, channelHandle }),
         hashtags: Array.from(new Set(hashtags)).slice(0, 10),
         usage: res.usage,
       };
@@ -221,9 +246,12 @@ export async function describeClip(text, title) {
   const freq = {};
   for (const w of (text || '').toLowerCase().match(/[a-z]{5,}/g) || []) if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1;
   const tags = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
-  if (!tags.includes('the1percentmindset')) tags.unshift('the1percentmindset');
+  if (chSlug && !tags.includes(chSlug)) tags.unshift(chSlug);
   if (!tags.includes('shorts')) tags.unshift('shorts');
-  return { description: title, hashtags: tags };
+  return {
+    description: buildShortsDescription({ description: title, title, channelTitle, channelHandle }),
+    hashtags: Array.from(new Set(tags)).slice(0, 10),
+  };
 }
 
 /** Correct spelling and grammar. Keeps the original language. */
