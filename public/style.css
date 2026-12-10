@@ -547,6 +547,53 @@ dialog.pop .music-add-btn:hover{background:var(--signal);color:#fff}
   .studio-foot-left,.studio-foot-right{width:100%;justify-content:space-between;flex-wrap:wrap;gap:6px}
 }
 
+/* Password visibility toggle button */
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  top: 68%;
+  transform: translateY(-50%);
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--soft);
+  transition: color 0.15s ease;
+  z-index: 10;
+}
+.pw-toggle:hover {
+  color: var(--ink);
+}
+.pw-toggle:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Ensure password inputs with toggle have proper right padding */
+input.has-toggle {
+  padding-right: 40px !important;
+}
+
+/* Label containers with password toggle need relative positioning */
+label:has(input.has-toggle) {
+  position: relative;
+}
+
+/* Dark theme adjustments */
+html[data-theme="dark"] .pw-toggle {
+  color: var(--soft);
+}
+html[data-theme="dark"] .pw-toggle:hover {
+  color: var(--ink);
+}
+
+
 html[data-theme="dark"] .tasks-btn{background:var(--surface-2);border-color:var(--rule);color:var(--ink)}
 html[data-theme="dark"] .tasks-btn:hover{background:#1e2638;border-color:#3b4760;color:#fff}
 html[data-theme="dark"] .tasks-btn.low-credit-btn{background:rgba(185,28,28,0.22)!important;border-color:#ef4444!important;color:#fecaca!important}
@@ -588,4 +635,3 @@ html[data-theme="dark"] .chip.yt-disconnected{background:var(--surface-2);color:
 html[data-theme="dark"] #calc-total-cr{color:var(--ink)}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-

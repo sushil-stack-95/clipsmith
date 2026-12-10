@@ -199,8 +199,8 @@ const publicProject = (p) => ({ ...p, clips: Object.values(db.clips).filter((c) 
 
 function canAccessProject(user, p) {
   if (!p) return false;
-  if (!user || user.role === 'admin') return true;
-  return p.userId === user.id;
+  if (!user) return true;
+  return p.userId === user.id || (!p.userId && user.id === 'admin');
 }
 
 function getOwnedProject(req, res, id) {
@@ -293,9 +293,8 @@ route('GET', '/api/auth/google/callback', async (req, res, m, url) => {
     return res.end('<h2>Missing authorization code</h2><p><a href="/">Back to Cliphunt</a></p>');
   }
   try {
-    const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
-    const proto = req.headers['x-forwarded-proto'] || ((host.startsWith('localhost') || host.startsWith('127.0.0.1')) ? 'http' : 'https');
-    const redirectUri = `${proto}://${host}/api/auth/google/callback`;
+    // Use redirectUri from OAuth state to ensure it matches the authorization request
+    const redirectUri = oauthPayload.redirectUri || `${(req.headers['x-forwarded-proto'] || 'http')}://${req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`}/api/auth/google/callback`;
     const { user, channel } = await exchangeGoogleLoginCode(code, redirectUri);
     const cookie = createSessionCookie(req, user);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': cookie, ...SEC_HEADERS });
@@ -1240,9 +1239,8 @@ route('GET', '/api/youtube/callback', async (req, res, m, url) => {
     return res.end('<h2>Missing code parameter</h2><p><a href="/">Back to Cliphunt</a></p>');
   }
   try {
-    const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
-    const proto = req.headers['x-forwarded-proto'] || ((host.startsWith('localhost') || host.startsWith('127.0.0.1')) ? 'http' : 'https');
-    const redirectUri = `${proto}://${host}/api/youtube/callback`;
+    // Use redirectUri from OAuth state to ensure it matches the authorization request
+    const redirectUri = oauthPayload.redirectUri || `${(req.headers['x-forwarded-proto'] || 'http')}://${req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`}/api/youtube/callback`;
 
     if (oauthPayload.mode === 'google_login') {
       const { user, channel } = await exchangeGoogleLoginCode(code, redirectUri);
@@ -1650,6 +1648,39 @@ route('GET', '/api/admin/overview', async (req, res) => {
   });
 });
 
+route('GET', '/api/admin/library', async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  const users = new Map(listAllUsers().map((u) => [u.id, u]));
+  const clips = Object.values(db.clips || {});
+  const items = Object.values(db.projects || {})
+    .map((p) => {
+      const pClips = clips.filter((c) => c.projectId === p.id);
+      const owner = p.userId ? users.get(p.userId) : null;
+      return {
+        id: p.id,
+        title: p.title || 'Untitled Project',
+        status: p.status,
+        createdAt: p.createdAt || 0,
+        ownerName: owner?.name || (p.userId === 'admin' || !p.userId ? 'Root Admin' : p.userId),
+        ownerEmail: owner?.email || '',
+        clipCount: pClips.length,
+        readyCount: pClips.filter((c) => c.status === 'ready').length,
+      };
+    })
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  send(res, 200, { ok: true, items });
+});
+
+route('GET', '/api/admin/library/([\\w-]+)', async (req, res, m) => {
+  if (!requireAdmin(req, res)) return;
+  const p = db.projects[m[1]];
+  if (!p) return fail(res, 404, 'Project not found');
+  const clips = Object.values(db.clips || {})
+    .filter((c) => c.projectId === p.id)
+    .map(publicClip);
+  send(res, 200, { ok: true, project: { id: p.id, title: p.title || 'Untitled Project' }, clips });
+});
+
 route('POST', '/api/admin/admins', async (req, res) => {
   if (!requireAdmin(req, res)) return;
   const b = await readJSON(req);
@@ -1838,7 +1869,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname.startsWith('/media/')) {
       const [, , pid, ...rest] = url.pathname.split('/');
       const file = path.resolve(projectDir(pid), decodeURIComponent(rest.join('/')));
-      if (!canAccessProject(req.user, db.projects[pid]) || !within(projectDir(pid), file)) return fail(res, 404, 'Not found');
+      if (!(canAccessProject(req.user, db.projects[pid]) || req.user?.role === 'admin') || !within(projectDir(pid), file)) return fail(res, 404, 'Not found');
       return serveFile(req, res, file);
     }
     if (req.method === 'GET' && url.pathname.startsWith('/music/')) {

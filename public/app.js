@@ -1,4 +1,4 @@
-import { renderQrSvg } from './qr.js?v=43';
+import { renderQrSvg } from './qr.js?v=44';
 
 const $ = (s, e = document) => e.querySelector(s);
 const $$ = (s, e = document) => Array.from(e.querySelectorAll(s));
@@ -535,6 +535,42 @@ function showHelpPageView() {
   syncHeaderNavMode();
 }
 
+function initPasswordToggles() {
+  document.querySelectorAll('input[type="password"].has-toggle').forEach(input => {
+    // Avoid double-initialization
+    if (input.dataset.pwToggleInitialized === 'true') return;
+    input.dataset.pwToggleInitialized = 'true';
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'pw-toggle';
+    toggle.textContent = '👁';
+    toggle.setAttribute('aria-label', 'Show password');
+    toggle.style.cssText = 'position:absolute;right:8px;top:68%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:18px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center';
+    toggle.tabIndex = -1;
+
+    toggle.addEventListener('click', (e) => {
+      e.preventDefault();
+      const isPwd = input.type === 'password';
+      input.type = isPwd ? 'text' : 'password';
+      toggle.textContent = isPwd ? '🙈' : '👁';
+      toggle.setAttribute('aria-label', isPwd ? 'Hide password' : 'Show password');
+    });
+
+    // Ensure parent has relative positioning for absolute toggle
+    const parent = input.parentElement;
+    if (parent && getComputedStyle(parent).position === 'static') {
+      parent.style.position = 'relative';
+    }
+    // Ensure input has right padding
+    if (!input.style.paddingRight || input.style.paddingRight === '0px') {
+      input.style.paddingRight = '40px';
+    }
+
+    input.insertAdjacentElement('afterend', toggle);
+  });
+}
+
 async function init() {
   if (window.location.search.includes('google=connected')) {
     toast('Signed in with Google! Connect your YouTube channel anytime from the header.');
@@ -544,6 +580,7 @@ async function init() {
   state.auth = auth;
   wireAuth(auth.allowRegistration !== false, Boolean(auth.googleEnabled));
   wirePublicLanding();
+  initPasswordToggles();
   $('#nav-more-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const menu = $('#nav-more-menu');
@@ -3928,7 +3965,8 @@ function wireYouTubeModals() {
   $('#yt-save-creds')?.addEventListener('click', async () => {
     const clientId = $('#yt-client-id').value.trim();
     const clientSecret = $('#yt-client-secret').value.trim();
-    const redirectUri = $('#yt-redirect-uri').value.trim();
+    // Compute redirectUri directly since #yt-redirect-uri element doesn't exist in DOM
+    const redirectUri = `${window.location.origin}/api/youtube/callback`;
     if (!clientId || !clientSecret) return toast('Please enter both Client ID and Client Secret', true);
     try {
       const st = await post('/api/youtube/credentials', { clientId, clientSecret, redirectUri });
@@ -3943,14 +3981,16 @@ function wireYouTubeModals() {
 
   $('#yt-connect-btn')?.addEventListener('click', async () => {
     try {
-      const redirectUri = $('#yt-redirect-uri').value;
+      // Compute redirectUri directly since #yt-redirect-uri element doesn't exist in DOM
+      const redirectUri = `${window.location.origin}/api/youtube/callback`;
       const { url } = await api(`/api/youtube/auth-url?redirectUri=${encodeURIComponent(redirectUri)}`);
       const w = window.open(url, 'yt_auth', 'width=560,height=700');
       if (!w) {
         window.location.href = url;
       }
     } catch (err) {
-      toast(err.message, true);
+      console.log(err);
+      toast(err.error || err.message, true);
     }
   });
 
@@ -5753,9 +5793,14 @@ function wireAdminPortal() {
     if (!b) return;
     const t = b.dataset.admtab;
     $$('#adm-tabs button').forEach((btn) => btn.classList.toggle('on', btn === b));
-    for (const k of ['users', 'plans', 'coupons', 'admins', 'feedback']) {
+    for (const k of ['users', 'plans', 'coupons', 'admins', 'feedback', 'library']) {
       if ($(`#adm-pane-${k}`)) $(`#adm-pane-${k}`).hidden = k !== t;
     }
+    if (t === 'library') loadAdminAllLibrary();
+  });
+  $('#adm-lib-back')?.addEventListener('click', () => {
+    if ($('#adm-library-clips')) $('#adm-library-clips').hidden = true;
+    if ($('#adm-library-list')) $('#adm-library-list').hidden = false;
   });
 
   $('#adm-user-search')?.addEventListener('input', renderAdminUsersTable);
@@ -5888,6 +5933,11 @@ function wireAdminPortal() {
       } catch (err) { toast(err.message, true); }
       return;
     }
+    const openLibBtn = e.target.closest('[data-adm-open-lib]');
+    if (openLibBtn) {
+      openAdminLibraryProject(openLibBtn.dataset.admOpenLib);
+      return;
+    }
     const delFbBtn = e.target.closest('[data-adm-fb-del]');
     if (delFbBtn) {
       if (!confirm('Delete this feedback entry?')) return;
@@ -5948,6 +5998,64 @@ function wireAdminPortal() {
       await openAdminPanelPage({ pushHistory: false });
     } catch (err) { toast(err.message, true); }
   });
+}
+
+async function loadAdminAllLibrary() {
+  const listEl = $('#adm-library-list');
+  const clipsWrap = $('#adm-library-clips');
+  if (!listEl) return;
+  if (clipsWrap) clipsWrap.hidden = true;
+  listEl.hidden = false;
+  listEl.innerHTML = '<div class="note">Loading projects…</div>';
+  try {
+    const res = await api('/api/admin/library');
+    const items = res.items || [];
+    listEl.innerHTML = items.length
+      ? items.map((p) => `
+          <button type="button" class="yt-box" data-adm-open-lib="${esc(p.id)}" style="margin:0;padding:10px 14px;width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <div>
+              <strong>🎬 ${esc(p.title)}</strong>
+              <div class="note" style="margin:2px 0 0">${esc(p.ownerName)}${p.ownerEmail ? ` (${esc(p.ownerEmail)})` : ''} · ${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div>
+            </div>
+            <span class="status-pill active">${p.readyCount}/${p.clipCount} clips →</span>
+          </button>
+        `).join('')
+      : '<div class="note">No projects found across users yet.</div>';
+  } catch (err) {
+    listEl.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+
+async function openAdminLibraryProject(pid) {
+  const listEl = $('#adm-library-list');
+  const clipsWrap = $('#adm-library-clips');
+  const grid = $('#adm-lib-clips-grid');
+  if (!clipsWrap || !grid) return;
+  try {
+    const res = await api(`/api/admin/library/${pid}`);
+    if ($('#adm-lib-proj-title')) $('#adm-lib-proj-title').textContent = `🎬 ${res.project?.title || 'Project'} (${(res.clips || []).length} clips)`;
+    grid.innerHTML = (res.clips || []).length
+      ? res.clips.map((c) => `
+          <article class="clip">
+            <div class="th" style="cursor:default">
+              ${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" alt="">` : ''}
+              <span class="score">${Math.round(c.score || 80)}</span>
+              <span class="state ${c.status === 'ready' ? 'ok' : ''}">${c.youtube?.videoId ? 'YouTube' : esc(c.status)}</span>
+            </div>
+            <div class="body">
+              <h3>${esc(c.title || 'Untitled Short')}</h3>
+              <div class="acts" style="margin-top:auto">
+                ${c.videoUrl ? `<a class="ghost" href="${esc(c.videoUrl)}" target="_blank" rel="noreferrer">Preview</a><a class="ghost" href="${esc(c.videoUrl)}?download=1" download>Download</a>` : '<span class="note">Not rendered yet</span>'}
+              </div>
+            </div>
+          </article>
+        `).join('')
+      : '<p class="empty">No generated clips in this project.</p>';
+    if (listEl) listEl.hidden = true;
+    clipsWrap.hidden = false;
+  } catch (err) {
+    toast(err.message, true);
+  }
 }
 
 document.addEventListener('keydown', (e) => {

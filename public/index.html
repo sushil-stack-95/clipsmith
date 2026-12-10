@@ -17,7 +17,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/style.css?v=43">
+  <link rel="stylesheet" href="/style.css?v=44">
 </head>
 <body>
   <header class="top">
@@ -205,6 +205,7 @@
         <button type="button" data-admtab="coupons">🎟️ Coupons</button>
         <button type="button" data-admtab="admins">🛡️ Create Admin</button>
         <button type="button" data-admtab="feedback">💬 Feedback</button>
+        <button type="button" data-admtab="library">🎬 All Library</button>
       </div>
 
       <!-- Tab 1: Users, Credits & Status -->
@@ -292,7 +293,7 @@
             <label style="margin:0">Admin Name <input id="adm-new-name" required minlength="2" placeholder="Ops Admin"></label>
             <label style="margin:0">Admin Email <input type="email" id="adm-new-email" required placeholder="admin2@example.com"></label>
           </div>
-          <label style="margin:0">Password (min 6 chars) <input type="password" id="adm-new-pass" required minlength="6" placeholder="Strong password..."></label>
+          <label style="margin:0;position:relative">Password (min 6 chars) <input type="password" id="adm-new-pass" class="has-toggle" required minlength="6" placeholder="Strong password..." style="padding-right:40px"></label>
           <button type="submit" class="primary" style="align-self:flex-start;margin:4px 0 0;padding:8px 16px">Create Admin Account</button>
         </form>
         <div id="adm-admins-list" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -301,6 +302,18 @@
       <!-- Tab 5: User Feedback & Suggestions -->
       <div id="adm-pane-feedback" hidden>
         <div id="adm-feedback-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+
+      <!-- Tab 6: All Users Library (Project List -> Generated Clips) -->
+      <div id="adm-pane-library" hidden>
+        <div id="adm-library-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div id="adm-library-clips" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+            <strong id="adm-lib-proj-title" style="font-size:15px">Project Clips</strong>
+            <button type="button" class="ghost" id="adm-lib-back" style="padding:5px 10px;font-size:12px">← All Projects</button>
+          </div>
+          <div class="grid" id="adm-lib-clips-grid"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -596,15 +609,15 @@
         <div id="profile-password-box" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)">
           <div id="pw-admin-note" class="note" hidden style="margin-bottom:8px">Workspace Admin password is managed via server <code>.env</code> (<code>APP_PASSWORD</code>).</div>
           <form id="pw-update-form" style="display:flex;flex-direction:column;gap:8px">
-            <label id="pw-current-wrap" style="margin:0">Current Password
-              <input type="password" id="pw-current" autocomplete="current-password" placeholder="Enter current password">
+            <label id="pw-current-wrap" style="margin:0;position:relative">Current Password
+              <input type="password" id="pw-current" class="has-toggle" autocomplete="current-password" placeholder="Enter current password" style="padding-right:40px">
             </label>
             <div class="two">
-              <label style="margin:0">New Password
-                <input type="password" id="pw-new" autocomplete="new-password" minlength="6" placeholder="Min 6 characters" required>
+              <label style="margin:0;position:relative">New Password
+                <input type="password" id="pw-new" class="has-toggle" autocomplete="new-password" minlength="6" placeholder="Min 6 characters" required style="padding-right:40px">
               </label>
-              <label style="margin:0">Confirm New Password
-                <input type="password" id="pw-confirm" autocomplete="new-password" minlength="6" placeholder="Re-enter password" required>
+              <label style="margin:0;position:relative">Confirm New Password
+                <input type="password" id="pw-confirm" class="has-toggle" autocomplete="new-password" minlength="6" placeholder="Re-enter password" required style="padding-right:40px">
               </label>
             </div>
             <div id="pw-msg" class="note" style="margin:0"></div>
@@ -1213,8 +1226,8 @@
       <label style="margin-top:0;margin-bottom:10px">Email <span id="auth-email-hint" style="font-size:11px;color:var(--soft)">(optional for Admin password)</span>
         <input type="text" id="auth-email-input" autocomplete="email" placeholder="you@example.com">
       </label>
-      <label style="margin-top:0;margin-bottom:12px">Password
-        <input type="password" id="auth-password-input" autocomplete="current-password" placeholder="Enter password..." required>
+      <label style="margin-top:0;margin-bottom:12px;position:relative">Password
+        <input type="password" id="auth-password-input" class="has-toggle" autocomplete="current-password" placeholder="Enter password..." required style="padding-right:40px">
       </label>
       <div id="auth-login-error" class="err" hidden style="margin-bottom:12px;padding:8px 10px;border-radius:6px;font-size:12.5px"></div>
       <button type="submit" id="auth-login-submit" class="primary" style="width:100%;padding:10px;font-weight:700">Sign In</button>
@@ -1251,8 +1264,8 @@
       <label style="margin:0">Admin Email (or leave blank / <code>admin</code> for Root Password)
         <input type="text" id="admin-login-email" autocomplete="username" placeholder="admin@example.com or admin">
       </label>
-      <label style="margin:0">Admin Password
-        <input type="password" id="admin-login-password" autocomplete="current-password" required placeholder="Enter admin password...">
+      <label style="margin:0;position:relative">Admin Password
+        <input type="password" id="admin-login-password" class="has-toggle" autocomplete="current-password" required placeholder="Enter admin password..." style="padding-right:40px">
       </label>
       <div id="admin-login-error" class="err" hidden style="padding:8px 10px;border-radius:6px;font-size:12.5px"></div>
       <button type="submit" id="admin-login-submit" class="primary" style="margin:4px 0 0;padding:10px">Sign In to Admin Panel</button>
@@ -1260,6 +1273,6 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="/app.js?v=43" type="module"></script>
+  <script src="/app.js?v=44" type="module"></script>
 </body>
 </html>

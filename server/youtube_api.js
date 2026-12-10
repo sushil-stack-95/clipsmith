@@ -282,7 +282,7 @@ export function getGoogleLoginAuthUrl(reqHost, redirectUriOverride) {
   }
 
   const redirectUri = resolveGoogleLoginRedirectUri(reqHost, redirectUriOverride);
-  const state = signToken({ ytOAuth: true, mode: 'google_login', exp: Date.now() + 15 * 60 * 1000 });
+  const state = signToken({ ytOAuth: true, mode: 'google_login', redirectUri, exp: Date.now() + 15 * 60 * 1000 });
   const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   u.searchParams.set('client_id', clientId);
   u.searchParams.set('redirect_uri', redirectUri);
@@ -305,6 +305,7 @@ export function getYouTubeAuthUrl(reqHost, redirectUriOverride, user = null) {
     ytOAuth: true,
     mode: 'youtube_connect',
     userId: user?.id || 'admin',
+    redirectUri,
     exp: Date.now() + 15 * 60 * 1000,
   });
   const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
