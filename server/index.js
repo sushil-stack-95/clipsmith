@@ -987,6 +987,14 @@ function enqueueRender(c, user = null) {
 route('POST', '/api/clips/(\\w+)/render', async (req, res, m) => {
   const c = getClip(req, res, m[1]);
   if (!c) return;
+  // Auto-uncancel if user explicitly requests render on a cancelled clip
+  if (c.cancelled) {
+    c.cancelled = false;
+    c.status = 'pending';
+    c.progress = 0;
+    c.error = null;
+    save();
+  }
   if (c.status === 'rendering' || c.status === 'queued') return fail(res, 409, 'This clip is already rendering');
   try {
     enqueueRender(c, req.user);

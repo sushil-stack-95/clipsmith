@@ -90,23 +90,20 @@ Write-Success 'Upload complete'
 
 # 4. Extract and restart systemd service
 Write-Step '[4/4] Extracting and restarting cliphunt service...'
-$sshCommands = @(
-    'cd ' + $RemoteDir,
-    'tar -xzf cliphunt-deploy.tar.gz',
-    'rm -f cliphunt-deploy.tar.gz',
-    'sudo systemctl restart cliphunt',
-    'sleep 2',
-    'sudo systemctl is-active cliphunt'
-)
+$sshCmd = @"
+cd '$RemoteDir' &&
+tar -xzf cliphunt-deploy.tar.gz &&
+rm -f cliphunt-deploy.tar.gz &&
+sudo systemctl restart cliphunt &&
+sleep 2 &&
+sudo systemctl is-active cliphunt
+"@
 
 if (-not $SkipHealthCheck) {
-    $sshCommands += 'curl -fsS http://127.0.0.1:3500/api/health'
+    $sshCmd += " && curl -fsS http://127.0.0.1:3500/api/health"
 }
 
-$amp = [char]38 + [char]38
-$joinStr = ' ' + $amp + ' '
-$sshCmd = [string]::Join($joinStr, $sshCommands)
-ssh -i $PemKey -o StrictHostKeyChecking=no ('root@' + $ServerIp) $sshCmd
+ssh -i $PemKey -o StrictHostKeyChecking=no "root@$ServerIp" $sshCmd
 
 # ------------------------------------------------------------------
 # DONE
