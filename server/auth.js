@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store.js';
+import { getTableMap, syncUsersTable } from './db.js';
 
 const COOKIE_NAME = 'cliphunt_sid';
 const SECRET_FILE = path.join(DATA, '.session_secret');
@@ -36,19 +37,11 @@ function getSecret() {
 }
 
 export function loadUsers() {
-  if (!fs.existsSync(USERS_FILE)) return {};
-  try {
-    const raw = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch {
-    return {};
-  }
+  return getTableMap('users');
 }
 
 export function saveUsers(users) {
-  const tmp = USERS_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(users, null, 2));
-  fs.renameSync(tmp, USERS_FILE);
+  syncUsersTable(users);
 }
 
 function hashPassword(password) {

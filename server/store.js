@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { getTableMap, syncProjectsDb } from './db.js';
 
 export const DATA = path.resolve(process.env.DATA_DIR || './data');
 export const dirs = {
@@ -11,11 +12,12 @@ export const dirs = {
 };
 Object.values(dirs).forEach((d) => fs.mkdirSync(d, { recursive: true }));
 
-const file = path.join(DATA, 'db.json');
-export const db = fs.existsSync(file)
-  ? JSON.parse(fs.readFileSync(file, 'utf8'))
-  : { projects: {}, clips: {}, uploads: {}, brandPrefs: {} };
-if (!db.brandPrefs) db.brandPrefs = {};
+export const db = {
+  projects: getTableMap('projects'),
+  clips: getTableMap('clips'),
+  uploads: getTableMap('uploads'),
+  brandPrefs: getTableMap('brand_prefs', 'key'),
+};
 
 let timer = null;
 export function save() {
@@ -23,9 +25,7 @@ export function save() {
   timer = setTimeout(saveNow, 150);
 }
 export function saveNow() {
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db));
-  fs.renameSync(tmp, file);
+  syncProjectsDb(db);
 }
 export const uid = () => crypto.randomBytes(5).toString('hex');
 export const projectDir = (id) => path.join(dirs.projects, id);

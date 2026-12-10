@@ -3,18 +3,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA } from './store.js';
 
-const FEEDBACK_FILE = path.join(DATA, 'feedback.json');
+import { getTableList, syncFeedbackTable } from './db.js';
+
 const ALLOWED_CATEGORIES = new Set(['feature', 'bug', 'ux', 'billing', 'other']);
 const ALLOWED_STATUSES = new Set(['new', 'reviewed', 'planned', 'resolved']);
 
 function loadFeedback() {
-  if (fs.existsSync(FEEDBACK_FILE)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(FEEDBACK_FILE, 'utf8'));
-      if (Array.isArray(parsed.items)) return parsed.items;
-    } catch {}
-  }
-  return [];
+  return getTableList('feedback');
 }
 
 let cache = null;
@@ -24,10 +19,7 @@ function items() {
 }
 
 function saveFeedback() {
-  fs.mkdirSync(path.dirname(FEEDBACK_FILE), { recursive: true });
-  const tmp = FEEDBACK_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ items: items() }, null, 2));
-  fs.renameSync(tmp, FEEDBACK_FILE);
+  syncFeedbackTable(items());
 }
 
 export function createFeedback({ user = null, category = 'feature', rating = 5, subject = '', message = '', page = '' } = {}) {

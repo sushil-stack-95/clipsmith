@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA } from './store.js';
 import { isAuthEnabled } from './auth.js';
+import { getTableMap, getKv, syncBillingStore } from './db.js';
 
 const CREDITS_FILE = path.join(DATA, 'credits.json');
 
@@ -143,22 +144,17 @@ function cloneDefaults() {
 
 function loadStore() {
   const def = cloneDefaults();
-  if (fs.existsSync(CREDITS_FILE)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(CREDITS_FILE, 'utf8'));
-      return {
-        wallets: parsed.wallets || {},
-        orders: parsed.orders || {},
-        processedPayments: parsed.processedPayments || {},
-        catalog: {
-          plans: Array.isArray(parsed.catalog?.plans) ? parsed.catalog.plans : def.plans,
-          topups: Array.isArray(parsed.catalog?.topups) ? parsed.catalog.topups : def.topups,
-          coupons: parsed.catalog?.coupons && typeof parsed.catalog.coupons === 'object' ? parsed.catalog.coupons : def.coupons,
-        },
-      };
-    } catch {}
-  }
-  return { wallets: {}, orders: {}, processedPayments: {}, catalog: def };
+  const cat = getKv('catalog', null);
+  return {
+    wallets: getTableMap('wallets', 'user_id'),
+    orders: getTableMap('orders', 'order_id'),
+    processedPayments: getTableMap('processed_payments', 'payment_id'),
+    catalog: {
+      plans: Array.isArray(cat?.plans) ? cat.plans : def.plans,
+      topups: Array.isArray(cat?.topups) ? cat.topups : def.topups,
+      coupons: cat?.coupons && typeof cat.coupons === 'object' ? cat.coupons : def.coupons,
+    },
+  };
 }
 
 let storeCache = null;
@@ -168,11 +164,7 @@ function getStore() {
 }
 
 function saveStore() {
-  const s = getStore();
-  fs.mkdirSync(path.dirname(CREDITS_FILE), { recursive: true });
-  const tmp = CREDITS_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, CREDITS_FILE);
+  syncBillingStore(getStore());
 }
 
 export function getCatalog({ includeInactive = false } = {}) {
