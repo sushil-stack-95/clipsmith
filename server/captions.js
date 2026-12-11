@@ -37,7 +37,13 @@ function group(words, maxWords, maxChars = 24) {
  * words: [{w,s,e}] relative to clip start.  cap: caption settings. title: {text, seconds, enabled}.
  */
 export function buildASS({ W, H, words, cap, title }) {
-  const font = cap.font || 'Arial';
+  const hasDevanagari = /[\u0900-\u097F]/.test(
+    `${title?.text || ''} ${(words || []).map((w) => w.w).join(' ')}`
+  );
+  const rawFont = cap.font || 'Arial';
+  const font = hasDevanagari && ['Arial', 'Impact', 'Verdana', 'Georgia', 'Courier New', 'DejaVu Sans'].includes(rawFont)
+    ? (process.platform === 'win32' ? 'Nirmala UI' : 'Noto Sans Devanagari')
+    : rawFont;
   const size = Math.round(H * (cap.size || 0.045));
   const primary = hex2ass(cap.color || '#FFFFFF');
   const accent = hex2ass(cap.accent || '#FFD23F');

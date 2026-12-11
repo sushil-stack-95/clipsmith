@@ -312,7 +312,13 @@ export function getYouTubeAuthUrl(reqHost, redirectUriOverride, user = null) {
   u.searchParams.set('client_id', clientId);
   u.searchParams.set('redirect_uri', redirectUri);
   u.searchParams.set('response_type', 'code');
-  u.searchParams.set('scope', 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly');
+  // Standard YouTube scopes (no special Google verification required)
+  // youtube scope includes: full access + age-gated content (18+) + upload + read
+  u.searchParams.set('scope', [
+    'https://www.googleapis.com/auth/youtube',           // Full access (includes 18+ content, upload, read)
+    'https://www.googleapis.com/auth/youtube.upload',    // Explicit upload permission
+    'https://www.googleapis.com/auth/youtube.readonly'   // Explicit read permission
+  ].join(' '));
   u.searchParams.set('access_type', 'offline');
   u.searchParams.set('include_granted_scopes', 'true');
   u.searchParams.set('prompt', 'consent select_account');

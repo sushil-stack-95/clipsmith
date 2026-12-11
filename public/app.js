@@ -1,4 +1,4 @@
-import { renderQrSvg } from './qr.js?v=44';
+import { renderQrSvg } from './qr.js?v=45';
 
 const $ = (s, e = document) => e.querySelector(s);
 const $$ = (s, e = document) => Array.from(e.querySelectorAll(s));
@@ -581,6 +581,16 @@ async function init() {
   wireAuth(auth.allowRegistration !== false, Boolean(auth.googleEnabled));
   wirePublicLanding();
   initPasswordToggles();
+  $('#brand-home-link')?.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.pushState({}, document.title, '/');
+    }
+    if (state.auth?.authenticated || !state.auth?.authEnabled) hideLandingView();
+    else showLandingView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   $('#nav-more-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const menu = $('#nav-more-menu');

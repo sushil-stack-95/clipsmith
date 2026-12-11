@@ -967,18 +967,20 @@ function enqueueRender(c, user = null) {
       return;
     }
     const ctrl = new AbortController();
+    const renderTimer = setTimeout(() => ctrl.abort(new Error('Render timed out after 10 minutes')), 10 * 60 * 1000);
     registerTask(`render-${c.id}`, ctrl, { type: 'render', targetId: c.id, projectId: c.projectId });
     c.status = 'rendering';
     try {
       await renderClip(c.id, { signal: ctrl.signal });
     } catch (e) {
       if (chargedAmt > 0) refundCredits(owner, chargedAmt, { reason: 'Refund: render error/cancelled', refId: c.id, kind: 'refund', durationSec: Math.round(clipDur), details: clipLabel, videoTitle: projTitle });
-      if (!db.clips[c.id] || c.cancelled || ctrl.signal.aborted) return;
+      if (!db.clips[c.id] || c.cancelled || (ctrl.signal.aborted && !e.message?.includes('timed out'))) return;
       console.error('[render]', e.message);
       c.status = 'error';
       c.error = e.message.slice(-600);
       save();
     } finally {
+      clearTimeout(renderTimer);
       unregisterTask(`render-${c.id}`);
     }
   }, c.id);

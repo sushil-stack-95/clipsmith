@@ -204,8 +204,22 @@ export function getYouTubeDlArgs(user = null) {
 
   if (process.env.YOUTUBE_EXTRACTOR_ARGS) {
     extra.push('--extractor-args', process.env.YOUTUBE_EXTRACTOR_ARGS);
+  } else {
+    extra.push('--extractor-args', 'youtube:player_client=tv,web_safari');
   }
 
+  return extra;
+}
+
+export function getYouTubeDlCookielessArgs() {
+  const extra = [];
+  if (process.env.YOUTUBE_JS_RUNTIME !== 'none' && process.execPath) {
+    extra.push('--js-runtimes', `node:${process.execPath}`);
+  }
+  if (process.env.YOUTUBE_PROXY) {
+    extra.push('--proxy', process.env.YOUTUBE_PROXY);
+  }
+  extra.push('--extractor-args', 'youtube:player_client=tv,android_vr');
   return extra;
 }
 
