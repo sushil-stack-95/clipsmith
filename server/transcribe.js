@@ -54,19 +54,41 @@ async function whisperApi(wav, workDir, duration, onProgress, opts, cfg) {
       const off = offsets[i];
       const mp3 = path.join(workDir, `chunk_${i}.mp3`);
       await ffrun(['-ss', String(off), '-t', String(CHUNK), '-i', wav, '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '48k', mp3], opts);
-      const fd = new FormData();
-      fd.append('file', new Blob([fs.readFileSync(mp3)]), 'chunk.mp3');
-      fd.append('model', cfg.model);
-      fd.append('response_format', 'verbose_json');
-      fd.append('timestamp_granularities[]', 'word');
-      fd.append('timestamp_granularities[]', 'segment');
-      if (process.env.TRANSCRIBE_LANGUAGE) fd.append('language', process.env.TRANSCRIBE_LANGUAGE);
-      const r = await fetch(cfg.url, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.apiKey}` },
-        body: fd,
-        signal: opts?.signal,
-      });
+      const groqKeys = [
+        cfg.apiKey,
+        ...(process.env.GROQ_API_KEYS || '').split(','),
+        process.env.GROQ_API_KEY_2 || '',
+      ].map((k) => String(k || '').trim()).filter((k, idx, arr) => k && arr.indexOf(k) === idx);
+
+      const targets = [];
+      for (const gk of groqKeys) {
+        targets.push({ url: cfg.url, apiKey: gk, model: cfg.model });
+        if (cfg.model === 'whisper-large-v3-turbo') {
+          targets.push({ url: cfg.url, apiKey: gk, model: 'whisper-large-v3' });
+        }
+      }
+      if (process.env.OPENAI_API_KEY && cfg.url !== 'https://api.openai.com/v1/audio/transcriptions') {
+        targets.push({ url: 'https://api.openai.com/v1/audio/transcriptions', apiKey: process.env.OPENAI_API_KEY, model: 'whisper-1' });
+      }
+
+      let r = null;
+      for (let tIdx = 0; tIdx < targets.length; tIdx++) {
+        const tgt = targets[tIdx];
+        const fd = new FormData();
+        fd.append('file', new Blob([fs.readFileSync(mp3)]), 'chunk.mp3');
+        fd.append('model', tgt.model);
+        fd.append('response_format', 'verbose_json');
+        fd.append('timestamp_granularities[]', 'word');
+        fd.append('timestamp_granularities[]', 'segment');
+        if (process.env.TRANSCRIBE_LANGUAGE) fd.append('language', process.env.TRANSCRIBE_LANGUAGE);
+        r = await fetch(tgt.url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tgt.apiKey}` },
+          body: fd,
+          signal: opts?.signal,
+        });
+        if (r.ok || r.status !== 429 || tIdx === targets.length - 1) break;
+      }
       if (!r.ok) throw new Error(`Transcription ${r.status}: ${(await r.text()).slice(0, 300)}`);
       results[i] = { off, data: await r.json() };
       fs.unlinkSync(mp3);

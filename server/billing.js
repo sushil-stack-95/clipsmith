@@ -7,7 +7,7 @@ import { getTableMap, getKv, syncBillingStore } from './db.js';
 
 const CREDITS_FILE = path.join(DATA, 'credits.json');
 
-export const FREE_STARTER_CREDITS = Math.max(0, Number(process.env.FREE_STARTER_CREDITS ?? 40));
+export const FREE_STARTER_CREDITS = Math.max(0, Number(process.env.FREE_STARTER_CREDITS ?? 20));
 
 export const DEFAULT_PLANS = [
   {
@@ -217,6 +217,36 @@ function ensureWallet(userId) {
   return s.wallets[id];
 }
 
+export function grantReferralBonus(userId, amount, note = 'Referral bonus', refId = null) {
+  const amt = Math.max(0, Number(amount) || 0);
+  if (!userId || userId === 'admin' || !amt) return null;
+  const w = ensureWallet(userId);
+  w.balance = Number(((w.balance || 0) + amt).toFixed(2));
+  w.referralCreditsEarned = Number(((w.referralCreditsEarned || 0) + amt).toFixed(2));
+  w.ledger.unshift({
+    id: 'tx_' + crypto.randomBytes(4).toString('hex'),
+    at: Date.now(),
+    type: 'bonus',
+    kind: 'referral',
+    delta: amt,
+    balanceAfter: w.balance,
+    refId,
+    note: String(note || 'Referral bonus').slice(0, 120),
+  });
+  if (w.ledger.length > 100) w.ledger.length = 100;
+  saveStore();
+  return w;
+}
+
+export function markReferralPurchaseRewarded(userId) {
+  if (!userId) return false;
+  const w = ensureWallet(userId);
+  if (w.referralPurchaseRewarded) return false;
+  w.referralPurchaseRewarded = true;
+  saveStore();
+  return true;
+}
+
 export function getWalletSummary(user) {
   const uid = user?.id || 'admin';
   const w = ensureWallet(uid);
@@ -390,13 +420,24 @@ export function quoteCheckout(user, { itemId, couponCode = '' } = {}) {
     appliedCoupon = cp;
   }
 
+  const discountInr = Math.max(0, item.priceInr - finalInr);
+  const subtotalInr = Math.max(1, finalInr);
+  const taxPct = Math.max(0, Math.min(50, Number(process.env.BILLING_TAX_PCT ?? 18) || 0));
+  const taxLabel = String(process.env.BILLING_TAX_LABEL || (taxPct > 0 ? `GST (${taxPct}%)` : 'Tax (0%)'));
+  const taxInr = taxPct > 0 ? Math.round(subtotalInr * (taxPct / 100)) : 0;
+  const totalInr = subtotalInr + taxInr;
+
   return {
     item,
     coupon: appliedCoupon,
     listInr: item.priceInr,
-    finalInr,
-    discountInr: Math.max(0, item.priceInr - finalInr),
-    amountPaise: finalInr * 100,
+    discountInr,
+    subtotalInr,
+    taxPct,
+    taxLabel,
+    taxInr,
+    finalInr: totalInr,
+    amountPaise: totalInr * 100,
     credits: item.credits,
   };
 }

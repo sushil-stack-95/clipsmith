@@ -204,6 +204,8 @@ export function getYouTubeDlArgs(user = null) {
 
   if (process.env.YOUTUBE_EXTRACTOR_ARGS) {
     extra.push('--extractor-args', process.env.YOUTUBE_EXTRACTOR_ARGS);
+  } else if (cookiePath) {
+    extra.push('--extractor-args', 'youtube:player_client=web_safari,web');
   } else {
     extra.push('--extractor-args', 'youtube:player_client=tv,web_safari');
   }

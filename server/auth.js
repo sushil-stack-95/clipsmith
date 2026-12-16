@@ -86,6 +86,8 @@ export function publicUser(u) {
     role: isAdminEmail(u.email) ? 'admin' : (u.role === 'admin' ? 'admin' : 'user'),
     active: u.active !== false,
     theme: ['light', 'dark', 'system'].includes(u.theme) ? u.theme : 'system',
+    referralCode: u.referralCode || null,
+    referredBy: u.referredBy || null,
     createdAt: u.createdAt || null,
     lastLoginAt: u.lastLoginAt || null,
   };
@@ -102,7 +104,32 @@ export function isAuthEnabled() {
   return Object.keys(loadUsers()).length > 0;
 }
 
-function createUserRecord({ name, email, password, role = 'user' }) {
+function makeReferralCode() {
+  return 'CH' + crypto.randomBytes(3).toString('hex').toUpperCase();
+}
+
+export function findUserByReferralCode(code) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return null;
+  const users = loadUsers();
+  const u = Object.values(users).find((x) => String(x.referralCode || '').toUpperCase() === clean);
+  return u ? publicUser(u) : null;
+}
+
+export function ensureUserReferralCode(userId) {
+  if (!userId || userId === 'admin') return null;
+  const users = loadUsers();
+  const u = users[userId];
+  if (!u) return null;
+  if (!u.referralCode) {
+    u.referralCode = makeReferralCode();
+    users[userId] = u;
+    saveUsers(users);
+  }
+  return u.referralCode;
+}
+
+function createUserRecord({ name, email, password, role = 'user', referralCode = '' }) {
   const cleanName = String(name || '').trim().slice(0, 80);
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
@@ -130,6 +157,11 @@ function createUserRecord({ name, email, password, role = 'user' }) {
     throw err;
   }
 
+  const cleanRef = String(referralCode || '').trim().toUpperCase();
+  const referrer = cleanRef
+    ? Object.values(users).find((u) => String(u.referralCode || '').toUpperCase() === cleanRef)
+    : null;
+
   const id = (role === 'admin' ? 'adm_' : 'u_') + crypto.randomBytes(5).toString('hex');
   const user = {
     id,
@@ -138,6 +170,8 @@ function createUserRecord({ name, email, password, role = 'user' }) {
     role: role === 'admin' ? 'admin' : 'user',
     active: true,
     passwordHash: hashPassword(cleanPassword),
+    referralCode: makeReferralCode(),
+    referredBy: referrer ? referrer.id : null,
     createdAt: Date.now(),
   };
   users[id] = user;
@@ -145,14 +179,14 @@ function createUserRecord({ name, email, password, role = 'user' }) {
   return publicUser(user);
 }
 
-export function registerUser({ name, email, password }) {
+export function registerUser({ name, email, password, referralCode = '' }) {
   if (!isRegistrationEnabled()) {
     const err = new Error('User registration is disabled on this server');
     err.status = 403;
     throw err;
   }
   // Self-registration is strictly locked to end-user role ('user').
-  return createUserRecord({ name, email, password, role: 'user' });
+  return createUserRecord({ name, email, password, role: 'user', referralCode });
 }
 
 export function createAdminUser({ name, email, password }) {

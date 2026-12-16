@@ -7,6 +7,7 @@ import { cropFraction } from './crop.js';
 import { pythonCmd } from './python.js';
 import { sanitizeSettings } from './settings.js';
 import { getSfxPaths } from './music.js';
+import { downloadYouTubeChunk } from './youtube.js';
 
 export const SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 
@@ -51,7 +52,22 @@ export async function renderClip(clipId, { signal } = {}) {
     fs.existsSync(chunkFile) &&
     clip.segments.every((g) => g.start >= chunkStart - 0.5 && g.end <= chunkEnd + 0.5)
   );
-  const src = canUseChunk ? chunkFile : path.join(dir, project.source.file);
+  let src = canUseChunk ? chunkFile : (project.source?.file ? path.join(dir, project.source.file) : '');
+  if (!src || !fs.existsSync(src)) {
+    if (project.source?.type === 'youtube' && project.source?.url && clip.segments?.length) {
+      const startSec = Math.max(0, Math.min(...clip.segments.map((g) => Number(g.start) || 0)) - 2);
+      const endSec = Math.max(...clip.segments.map((g) => Number(g.end) || 0)) + 2;
+      const onDemandName = `chunk_${clip.id}.mp4`;
+      const onDemandPath = path.join(dir, onDemandName);
+      const ownerUser = project.userId && project.userId !== 'admin' ? { id: project.userId, role: project.userRole || 'user' } : { id: 'admin', role: 'admin' };
+      await downloadYouTubeChunk(project.source.url, onDemandPath, startSec, endSec, { signal, user: ownerUser });
+      clip.chunk = { file: onDemandName, start: startSec, end: endSec };
+      save();
+      src = onDemandPath;
+    } else {
+      throw new Error('Source video file is missing (auto-cleaned after 24h to save disk space). Please re-upload the video to render new clips.');
+    }
+  }
   const srcOffset = canUseChunk ? chunkStart : 0;
   // Seek to 1s before the cut, then trim exactly. A seek straight to `start` lands on a keyframe and shifts captions.
   const LEAD = 1;

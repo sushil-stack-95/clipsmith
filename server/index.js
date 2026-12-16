@@ -73,6 +73,7 @@ import {
   deleteUserAccount,
   seedDefaultAdmin,
   setUserTheme,
+  ensureUserReferralCode,
 } from './auth.js';
 import {
   getWalletSummary,
@@ -92,6 +93,8 @@ import {
   adminUpsertCoupon,
   adminDeleteCoupon,
   adminBillingOverview,
+  grantReferralBonus,
+  markReferralPurchaseRewarded,
 } from './billing.js';
 import {
   createFeedback,
@@ -323,7 +326,11 @@ route('POST', '/api/auth/register', async (req, res) => {
   }
   const b = await readJSON(req);
   try {
-    const user = registerUser({ name: b.name, email: b.email, password: b.password });
+    const user = registerUser({ name: b.name, email: b.email, password: b.password, referralCode: b.referralCode });
+    if (user.referredBy) {
+      grantReferralBonus(user.id, 15, 'Referral signup bonus (+15 cr)', user.referredBy);
+      grantReferralBonus(user.referredBy, 15, `Referral signup reward: ${user.name} (+15 cr)`, user.id);
+    }
     recordLoginResult(rl.ip, true);
     send(res, 201, { ok: true, authenticated: true, user }, { 'set-cookie': createSessionCookie(req, user) });
   } catch (err) {
@@ -442,7 +449,13 @@ route('POST', '/api/billing/order', async (req, res) => {
 route('POST', '/api/billing/verify', async (req, res) => {
   const b = await readJSON(req);
   try {
-    send(res, 200, { ok: true, wallet: verifyRazorpayPayment(req.user, b) });
+    verifyRazorpayPayment(req.user, b);
+    const fullUser = listAllUsers().find((u) => u.id === req.user.id);
+    if (fullUser?.referredBy && markReferralPurchaseRewarded(req.user.id)) {
+      grantReferralBonus(fullUser.referredBy, 25, `Referral plan purchase reward: ${fullUser.name} (+25 cr)`, req.user.id);
+      grantReferralBonus(req.user.id, 25, 'First plan referral bonus (+25 cr)', fullUser.referredBy);
+    }
+    send(res, 200, { ok: true, wallet: getWalletSummary(req.user) });
   } catch (err) {
     fail(res, err.status || 400, err.message);
   }
@@ -1786,6 +1799,20 @@ route('DELETE', '/api/admin/coupons/([A-Za-z0-9_-]+)', async (req, res, m) => {
   } catch (err) {
     fail(res, err.status || 400, err.message);
   }
+});
+
+route('GET', '/api/referral/status', async (req, res) => {
+  if (!req.user) return fail(res, 401, 'Sign in required');
+  const code = ensureUserReferralCode(req.user.id);
+  const all = listAllUsers();
+  const referredCount = all.filter((u) => u.referredBy === req.user.id).length;
+  const w = getWalletSummary(req.user);
+  send(res, 200, {
+    ok: true,
+    referralCode: code,
+    referredCount,
+    referralCreditsEarned: w.referralCreditsEarned || 0,
+  });
 });
 
 // ---------- feedback & suggestions ----------

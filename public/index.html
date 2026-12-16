@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cliphunt: long video in, short clips out</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -17,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/style.css?v=45">
+  <link rel="stylesheet" href="/style.css?v=49">
 </head>
 <body>
   <header class="top">
@@ -75,7 +76,7 @@
           Extract only high-retention HD clips, burn animated Hindi/English captions, add your channel logo &amp; custom 9:16 thumbnail, and schedule straight to India/US Prime-Time.
         </p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="primary" id="hero-get-started-btn" style="margin:0;padding:12px 22px;font-size:15px">🚀 Create Free Account (40 Credits)</button>
+          <button type="button" class="primary" id="hero-get-started-btn" style="margin:0;padding:12px 22px;font-size:15px">🚀 Create Free Account (20 Credits)</button>
           <button type="button" class="ghost" id="hero-trial-btn" style="padding:11px 18px;font-size:14px">🎟️ ₹39 Trial Week (WELCOME80)</button>
         </div>
         <p class="note" style="margin-top:10px">No credit card needed to sign up · Unused paid credits roll over forever.</p>
@@ -448,6 +449,19 @@
             <tr><td colspan="7" style="color:var(--soft);padding:14px">Loading credit history…</td></tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Refer & Earn Card -->
+    <div class="admin-page-card" id="usage-referral-card" style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div>
+        <div style="font-weight:800;font-size:15px">🎁 Refer &amp; Earn (+15 + 25 = 40 Credits)</div>
+        <div class="note" style="margin:2px 0 0">Friend gets <strong>+15 cr</strong> on signup (you get <strong>+15 cr</strong>), plus <strong>+25 cr each</strong> on their first plan purchase!</div>
+        <div class="note" id="ref-stats-lbl" style="margin:4px 0 0;font-weight:600;color:var(--ink)">Code: -- · Referrals: 0</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="ref-link-input" readonly style="width:250px;padding:6px 10px;font-size:12px;margin:0" value="">
+        <button type="button" class="primary" id="ref-copy-btn" style="margin:0;padding:7px 14px;font-size:12px">📋 Copy Invite Link</button>
       </div>
     </div>
 
@@ -1229,6 +1243,9 @@
       <label style="margin-top:0;margin-bottom:12px;position:relative">Password
         <input type="password" id="auth-password-input" class="has-toggle" autocomplete="current-password" placeholder="Enter password..." required style="padding-right:40px">
       </label>
+      <label id="auth-ref-wrap" hidden style="margin-top:0;margin-bottom:12px">Referral Code (Optional · +15 Credits)
+        <input type="text" id="auth-ref-input" placeholder="e.g. CH1A2B3C" style="text-transform:uppercase">
+      </label>
       <div id="auth-login-error" class="err" hidden style="margin-bottom:12px;padding:8px 10px;border-radius:6px;font-size:12.5px"></div>
       <button type="submit" id="auth-login-submit" class="primary" style="width:100%;padding:10px;font-weight:700">Sign In</button>
       <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);text-align:center;font-size:11.5px;color:var(--soft);line-height:1.5">
@@ -1272,7 +1289,43 @@
     </form>
   </dialog>
 
+  <!-- Checkout Confirmation & Price Breakup Modal -->
+  <dialog id="checkout-confirm-modal" class="pop" style="width:min(440px,95vw)">
+    <form method="dialog" class="pop-head">
+      <h3>🧾 Order Summary &amp; Checkout</h3>
+      <button class="ghost" value="close">✕</button>
+    </form>
+    <div class="pop-body" style="display:flex;flex-direction:column;gap:12px">
+      <div class="yt-box" style="margin:0;padding:12px 14px">
+        <div style="font-weight:800;font-size:15.5px" id="co-item-name">Plan</div>
+        <div style="font-size:12.5px;color:#2563eb;font-weight:700;margin-top:2px" id="co-item-credits">-- Credits</div>
+      </div>
+
+      <div id="co-coupon-row" style="display:flex;gap:6px;align-items:center">
+        <input type="text" id="co-coupon-input" placeholder="Coupon code (optional)..." style="flex:1;padding:7px 10px;margin:0;text-transform:uppercase;font-size:13px">
+        <button type="button" class="ghost" id="co-coupon-apply" style="padding:7px 12px;font-size:12.5px">Apply</button>
+      </div>
+      <div id="co-coupon-msg" class="note" hidden style="margin:-6px 0 0"></div>
+
+      <div class="yt-box" style="margin:0;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+        <div style="display:flex;justify-content:space-between"><span>Base Price</span><strong id="co-base-price">₹0</strong></div>
+        <div style="display:flex;justify-content:space-between;color:#16a34a" id="co-disc-row" hidden><span>Coupon Discount</span><strong id="co-disc-val">-₹0</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>Subtotal</span><span id="co-subtotal">₹0</span></div>
+        <div style="display:flex;justify-content:space-between;color:var(--soft)"><span id="co-tax-label">Tax (0%)</span><span id="co-tax-val">₹0</span></div>
+        <div style="border-top:1px solid var(--rule);padding-top:8px;margin-top:2px;display:flex;justify-content:space-between;font-size:16px">
+          <strong>Total Payable</strong>
+          <strong id="co-total-val" style="color:var(--signal)">₹0</strong>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="ghost" id="co-cancel-btn">Cancel</button>
+        <button type="button" class="primary" id="co-pay-btn" style="margin:0;padding:9px 18px;font-weight:700">Pay with Razorpay →</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="/app.js?v=45" type="module"></script>
+  <script src="/app.js?v=49" type="module"></script>
 </body>
 </html>

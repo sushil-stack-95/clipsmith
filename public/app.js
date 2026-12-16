@@ -1,4 +1,4 @@
-import { renderQrSvg } from './qr.js?v=45';
+import { renderQrSvg } from './qr.js?v=47';
 
 const $ = (s, e = document) => e.querySelector(s);
 const $$ = (s, e = document) => Array.from(e.querySelectorAll(s));
@@ -199,6 +199,7 @@ function setAuthMode(mode) {
   if ($('#auth-modal-title')) $('#auth-modal-title').textContent = isReg ? 'Create Creator Account' : 'Sign In to Cliphunt';
   if ($('#auth-modal-sub')) $('#auth-modal-sub').textContent = isReg ? 'Register to upload videos and generate clips in your own workspace.' : 'Access your projects, clips, and schedules.';
   if ($('#auth-login-submit')) $('#auth-login-submit').textContent = isReg ? 'Create Account & Start' : 'Sign In';
+  if ($('#auth-ref-wrap')) $('#auth-ref-wrap').hidden = !isReg;
   if ($('#auth-password-input')) $('#auth-password-input').placeholder = isReg ? 'At least 6 characters...' : 'Enter password...';
   if ($('#auth-login-error')) $('#auth-login-error').hidden = true;
 }
@@ -382,7 +383,8 @@ function wireAuth(allowReg = true, googleEnabled = false) {
     if (errEl) errEl.hidden = true;
     try {
       const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const payload = authMode === 'register' ? { name, email, password } : { email, password };
+      const referralCode = ($('#auth-ref-input')?.value || '').trim().toUpperCase();
+      const payload = authMode === 'register' ? { name, email, password, referralCode } : { email, password };
       const res = await post(endpoint, payload);
       if (passInput) passInput.value = '';
       if (nameInput) nameInput.value = '';
@@ -572,6 +574,15 @@ function initPasswordToggles() {
 }
 
 async function init() {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const urlRef = (sp.get('ref') || '').trim().toUpperCase();
+    if (urlRef) localStorage.setItem('cliphunt_ref', urlRef);
+    const savedRef = localStorage.getItem('cliphunt_ref') || '';
+    if (savedRef && $('#auth-ref-input') && !$('#auth-ref-input').value) {
+      $('#auth-ref-input').value = savedRef;
+    }
+  } catch {}
   if (window.location.search.includes('google=connected')) {
     toast('Signed in with Google! Connect your YouTube channel anytime from the header.');
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -4865,6 +4876,10 @@ async function openUsagePage({ pushHistory = true } = {}) {
   }
   const w = await loadBillingStatus();
   if (w) renderUsagePage(w);
+  api('/api/referral/status').then((r) => {
+    if ($('#ref-stats-lbl')) $('#ref-stats-lbl').textContent = `Code: ${r.referralCode || '--'} · Referrals: ${r.referredCount || 0}`;
+    if ($('#ref-link-input')) $('#ref-link-input').value = r.referralCode ? `${window.location.origin}/?ref=${r.referralCode}` : '';
+  }).catch(() => {});
   showUsagePageView();
   if (pushHistory && window.location.pathname !== '/usage' && window.location.pathname !== '/studio/usage') {
     window.history.pushState({ view: 'usage' }, document.title, '/usage');
@@ -4872,6 +4887,37 @@ async function openUsagePage({ pushHistory = true } = {}) {
     window.history.replaceState({ view: 'usage' }, document.title, window.location.pathname);
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+let pendingCheckoutItemId = null;
+
+async function refreshCheckoutQuote(itemId, couponCode) {
+  const q = await post('/api/billing/quote', { itemId, couponCode });
+  if ($('#co-item-name')) $('#co-item-name').textContent = q.item?.name || 'Plan';
+  if ($('#co-item-credits')) $('#co-item-credits').textContent = `+${Number(q.credits || 0).toLocaleString()} Rollover Credits${q.item?.durationDays ? ` · ${q.item.durationDays} days` : ''}`;
+  if ($('#co-base-price')) $('#co-base-price').textContent = `₹${q.listInr}`;
+  if ($('#co-disc-row')) $('#co-disc-row').hidden = !(q.discountInr > 0);
+  if ($('#co-disc-val')) $('#co-disc-val').textContent = `-₹${q.discountInr}`;
+  if ($('#co-subtotal')) $('#co-subtotal').textContent = `₹${q.subtotalInr}`;
+  if ($('#co-tax-label')) $('#co-tax-label').textContent = q.taxLabel || `Tax (${q.taxPct || 0}%)`;
+  if ($('#co-tax-val')) $('#co-tax-val').textContent = `₹${q.taxInr || 0}`;
+  if ($('#co-total-val')) $('#co-total-val').textContent = `₹${q.finalInr}`;
+  if ($('#co-coupon-row')) $('#co-coupon-row').hidden = q.item?.kind === 'topup';
+  return q;
+}
+
+async function openCheckoutConfirmModal(itemId) {
+  pendingCheckoutItemId = itemId;
+  const modal = $('#checkout-confirm-modal');
+  if (!modal) return startRazorpayCheckout(itemId);
+  if ($('#co-coupon-input')) $('#co-coupon-input').value = activeBillingCoupon;
+  if ($('#co-coupon-msg')) { $('#co-coupon-msg').hidden = true; $('#co-coupon-msg').textContent = ''; }
+  try {
+    await refreshCheckoutQuote(itemId, activeBillingCoupon);
+    modal.showModal();
+  } catch (err) {
+    toast(err.message, true);
+  }
 }
 
 async function startRazorpayCheckout(itemId) {
@@ -4925,6 +4971,11 @@ function wireUsagePage() {
     openUsagePage();
   });
   $('#usage-refresh-btn')?.addEventListener('click', () => openUsagePage({ pushHistory: false }));
+  $('#ref-copy-btn')?.addEventListener('click', async () => {
+    const val = $('#ref-link-input')?.value;
+    if (!val) return;
+    try { await navigator.clipboard.writeText(val); toast('🎁 Referral invite link copied!'); } catch { toast(val); }
+  });
   $('#usage-back-btn')?.addEventListener('click', () => {
     hideLandingView();
     if (window.location.pathname !== '/') window.history.pushState({}, document.title, '/');
@@ -4952,8 +5003,32 @@ function wireUsagePage() {
     }
     const buyBtn = e.target.closest('[data-buy-item]');
     if (buyBtn && !buyBtn.disabled) {
-      await startRazorpayCheckout(buyBtn.dataset.buyItem);
+      await openCheckoutConfirmModal(buyBtn.dataset.buyItem);
     }
+  });
+
+  $('#co-cancel-btn')?.addEventListener('click', () => $('#checkout-confirm-modal')?.close());
+  $('#co-coupon-apply')?.addEventListener('click', async () => {
+    if (!pendingCheckoutItemId) return;
+    const code = ($('#co-coupon-input')?.value || '').trim().toUpperCase();
+    const msgEl = $('#co-coupon-msg');
+    try {
+      const q = await refreshCheckoutQuote(pendingCheckoutItemId, code);
+      activeBillingCoupon = code;
+      if ($('#usage-coupon-input')) $('#usage-coupon-input').value = code;
+      if (msgEl) {
+        msgEl.hidden = false;
+        msgEl.textContent = code ? `✓ Coupon "${code}" applied (-₹${q.discountInr})` : 'Coupon cleared.';
+      }
+      renderUsagePage(cachedWallet);
+    } catch (err) {
+      if (msgEl) { msgEl.hidden = false; msgEl.textContent = `⚠️ ${err.message}`; }
+    }
+  });
+  $('#co-pay-btn')?.addEventListener('click', async () => {
+    if (!pendingCheckoutItemId) return;
+    $('#checkout-confirm-modal')?.close();
+    await startRazorpayCheckout(pendingCheckoutItemId);
   });
 
   $('#usage-coupon-apply')?.addEventListener('click', async () => {
